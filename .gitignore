@@ -1,1 +1,11 @@
+# Local configuration and secrets
+.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Course material (kept locally, excluded from the repository)
 Comp3500 - Documentation.docx

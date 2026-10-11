@@ -1,0 +1,95 @@
+"""Administrator account management routes."""
+from flask import (Blueprint, abort, flash, redirect, render_template, request,
+                   url_for)
+from werkzeug.security import generate_password_hash
+
+from .. import db
+from ..auth.decorators import role_required
+
+bp = Blueprint("users", __name__, url_prefix="/admin/users", template_folder="templates")
+
+ADMINISTRATOR = "System Administrator"
+MIN_PASSWORD_LENGTH = 8
+
+
+@bp.route("/")
+@role_required(ADMINISTRATOR)
+def list_users():
+    return render_template("users/list.html", users=db.list_users(), roles=db.list_roles())
+
+
+@bp.route("/new", methods=["GET", "POST"])
+@role_required(ADMINISTRATOR)
+def create_user():
+    roles = db.list_roles()
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip()
+        full_name = request.form.get("full_name", "").strip()
+        password = request.form.get("password", "")
+        role_id = request.form.get("role_id", "")
+
+        if not all([username, email, full_name, password, role_id]):
+            flash("All fields are required.")
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            flash(f"The password must be at least {MIN_PASSWORD_LENGTH} characters.")
+        elif db.find_user_by_username(username):
+            flash("That username is already taken.")
+        else:
+            db.create_user(
+                username=username,
+                email=email,
+                full_name=full_name,
+                password_hash=generate_password_hash(password),
+                role_id=role_id,
+            )
+            flash(f"Account created for {username}.")
+            return redirect(url_for("users.list_users"))
+
+    return render_template("users/form.html", user=None, roles=roles)
+
+
+@bp.route("/<user_id>/edit", methods=["GET", "POST"])
+@role_required(ADMINISTRATOR)
+def edit_user(user_id):
+    user = db.get_user(user_id)
+    if user is None:
+        abort(404)
+
+    roles = db.list_roles()
+    if request.method == "POST":
+        db.update_user(
+            user_id,
+            email=request.form.get("email", "").strip(),
+            full_name=request.form.get("full_name", "").strip(),
+            role_id=request.form.get("role_id", ""),
+            is_active=request.form.get("is_active") == "on",
+        )
+        flash("Account updated.")
+        return redirect(url_for("users.list_users"))
+
+    return render_template("users/form.html", user=user, roles=roles)
+
+
+@bp.route("/<user_id>/password", methods=["GET", "POST"])
+@role_required(ADMINISTRATOR)
+def set_password(user_id):
+    """Set or reset another user's password."""
+    user = db.get_user(user_id)
+    if user is None:
+        abort(404)
+
+    if request.method == "POST":
+        new_password = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+
+        if len(new_password) < MIN_PASSWORD_LENGTH:
+            flash(f"The password must be at least {MIN_PASSWORD_LENGTH} characters.")
+        elif new_password != confirm:
+            flash("The two passwords do not match.")
+        else:
+            db.update_user(user_id, password_hash=generate_password_hash(new_password))
+            flash(f"Password set for {user['username']}.")
+            return redirect(url_for("users.list_users"))
+
+    return render_template("users/password.html", user=user)

@@ -1,0 +1,46 @@
+[
+  {
+    "_id": "000000000000000000000064",
+    "username": "admin",
+    "email": "admin@example.com",
+    "full_name": "Admin User",
+    "password_hash": "scrypt:32768:8:1$8GQ0A9taHgch727o$5cbc042bfcbbdd4c2415bcd1832408d85eccb1db3d03c5eaf510afabe7a3985c05ba4027484179ca6aa60b5384a4243f3992811acc174a5b0bffeb12d173b1ee",
+    "role_id": "000000000000000000000001",
+    "is_active": true,
+    "created_at": "2026-10-10T00:00:00Z",
+    "updated_at": "2026-10-10T00:00:00Z"
+  },
+  {
+    "_id": "000000000000000000000065",
+    "username": "ops",
+    "email": "ops@example.com",
+    "full_name": "Operations Manager",
+    "password_hash": "scrypt:32768:8:1$FjYH8AAax51ndMXL$66190398757f6f492bc1508a844d43234a7ab79b10651b34c4f94c02d24a141705afa5d30acc3053b900127cd4b6b27cb45c814d32e2984ec021c1d687eba598",
+    "role_id": "000000000000000000000002",
+    "is_active": true,
+    "created_at": "2026-10-10T00:00:00Z",
+    "updated_at": "2026-10-10T00:00:00Z"
+  },
+  {
+    "_id": "000000000000000000000066",
+    "username": "inventory",
+    "email": "inventory@example.com",
+    "full_name": "Warehouse Staff",
+    "password_hash": "scrypt:32768:8:1$0roowqhRXfEyOLgr$ac00b032a7dcea6edde13cb374a5a5f375baea5156c96b8654d9f6f1e4ad0068bef981b2ac14f574bdb724b91c08fdffc4abad1112a35fe005245268645753e9",
+    "role_id": "000000000000000000000003",
+    "is_active": true,
+    "created_at": "2026-10-10T00:00:00Z",
+    "updated_at": "2026-10-10T00:00:00Z"
+  },
+  {
+    "_id": "000000000000000000000067",
+    "username": "service",
+    "email": "service@example.com",
+    "full_name": "Customer Service Staff",
+    "password_hash": "scrypt:32768:8:1$8WcsgBB2S0I32paS$3075c70065162d89971a2d1d3a8972feb4df30f81f116e9c55ac3c58bc092707d8b3f62a9ea856bd7b37093976777714c50336ea2cb19c2ef943d0763ee5ca4f",
+    "role_id": "000000000000000000000004",
+    "is_active": true,
+    "created_at": "2026-10-10T00:00:00Z",
+    "updated_at": "2026-10-10T00:00:00Z"
+  }
+]

@@ -12,7 +12,7 @@ The system answers five everyday questions:
 - Which records contain problems that need correcting?
 - Who is responsible for resolving an exception?
 
-> **Status: early development.** Nothing is implemented yet. The setup instructions below describe the agreed target structure.
+> **Status: early development.** Login, role-based access and administrator account management are implemented. The setup instructions below describe the rest of the agreed target structure.
 
 ## Team
 
@@ -64,27 +64,42 @@ Explicitly **out of scope**: live carrier integrations, real-time GPS or contain
 
 ```
 COMP3500-G29/
-├── app.py                  # Flask entry point
-├── config.py               # reads configuration from .env
+├── app.py                            # entry point: python app.py
+├── config.py                         # configuration loaded from .env
 ├── requirements.txt
-├── .env.example            # template only — never commit a real .env
-├── .gitignore
+├── pytest.ini
+├── .env.example                      # template only — never commit a real .env
 ├── app/
-│   ├── __init__.py         # app factory and blueprint registration
-│   ├── db.py               # MongoDB connection and collection helpers
-│   ├── auth/               # login, logout, role checks        (Celine)
-│   ├── users/              # administrator account management  (Celine)
-│   ├── inventory/          # inventory and stock               (Adela)
-│   ├── orders/             # order records and status          (Andy)
-│   ├── exceptions/         # exception detection and follow-up (Venus)
-│   ├── dashboard/          # summaries and charts              (Teresa)
-│   ├── templates/          # Jinja2 templates
-│   └── static/             # css, js, images
-├── data/                   # sample and seed data (JSON)
-├── scripts/                # one-off helpers, e.g. seed_data.py
-├── docs/                   # diagrams, schema notes, presentation exports
-└── tests/                  # pytest test suite
+│   ├── __init__.py                   # app factory and blueprint registration
+│   ├── db.py                         # data access layer
+│   ├── templates/
+│   │   ├── base.html                 # shared page layout
+│   │   └── 403.html                  # shown when a role is not allowed
+│   ├── auth/                         # login, logout, role checks
+│   │   ├── decorators.py
+│   │   ├── routes.py
+│   │   └── templates/auth/login.html
+│   ├── users/                        # administrator account management
+│   │   ├── routes.py
+│   │   └── templates/users/          # list.html, form.html, password.html
+│   ├── main/                         # landing page (placeholder for dashboard)
+│   │   ├── routes.py
+│   │   └── templates/main/home.html
+│   ├── inventory/                    # inventory and stock
+│   ├── orders/                       # order records and status
+│   ├── exceptions/                   # exception detection and follow-up
+│   ├── dashboard/                    # summaries and charts
+│   └── static/                       # css, js, images
+├── data/                             # sample and seed data (JSON)
+├── scripts/                          # one-off helpers, e.g. seed_data.py
+├── docs/                             # diagrams, schema notes, presentation exports
+└── tests/                            # pytest test suite
 ```
+
+Each module owns its own folder: a `routes.py` holding its blueprint, plus
+`templates/<module>/` for its pages. The shared files are `app/__init__.py`
+(blueprint registration), `app/db.py` (data access) and `app/templates/`
+(the shared layout and error pages).
 
 ## Getting Started
 

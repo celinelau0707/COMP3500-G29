@@ -1,0 +1,38 @@
+[
+  {
+    "_id": "000000000000000000000001",
+    "role_name": "System Administrator",
+    "description": "Manages user accounts, roles and access.",
+    "permissions": [
+      "manage_users"
+    ]
+  },
+  {
+    "_id": "000000000000000000000002",
+    "role_name": "Operations Manager",
+    "description": "Views and monitors all major functions.",
+    "permissions": [
+      "view_inventory",
+      "manage_orders",
+      "view_exceptions"
+    ]
+  },
+  {
+    "_id": "000000000000000000000003",
+    "role_name": "Inventory Staff",
+    "description": "Adds and updates stock, views inventory.",
+    "permissions": [
+      "view_inventory",
+      "update_stock"
+    ]
+  },
+  {
+    "_id": "000000000000000000000004",
+    "role_name": "Customer Service Staff",
+    "description": "Creates, updates and tracks orders.",
+    "permissions": [
+      "view_orders",
+      "manage_orders"
+    ]
+  }
+]
