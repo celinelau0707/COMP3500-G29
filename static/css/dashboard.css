@@ -1,0 +1,1082 @@
+
+/* ==================================================
+   1. GLOBAL STYLES
+   CSS references: MDN CSS box model and custom properties
+   ================================================== */
+
+:root {
+    --primary: #7FB3D5;
+    --primary-dark: #477FA5;
+    --navy: #142C4E;
+    --navy-light: #203D61;
+
+    --page-bg: #F3F6FA;
+    --card-bg: #FFFFFF;
+    --border: #E2E8F0;
+
+    --text-primary: #24364B;
+    --text-secondary: #7A899B;
+
+    --red: #D9534F;
+    --red-bg: #FCE8E7;
+
+    --amber: #B7791F;
+    --amber-bg: #FFF3D6;
+
+    --green: #2F855A;
+    --green-bg: #E0F4E9;
+
+    --blue: #3D76B8;
+    --blue-bg: #E6F0FC;
+
+    --card-radius: 12px;
+    --shadow: 0 3px 12px rgba(31, 51, 73, 0.06);
+}
+
+* {
+    box-sizing: border-box;
+
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--page-bg);
+    color: var(--text-primary);
+    line-height: 1.5;
+    font-size: 16px;
+    margin: 0;          /* Fixing sidebar and main content layout */
+    padding: 0;
+    min-height: 100%;
+    overflow-x: hidden;
+}
+
+button,
+a {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: inherit;
+}
+
+
+/* ==================================================
+   2. MAIN LAYOUT AND SIDEBAR
+   CSS reference: MDN CSS Flexible Box Layout
+   ================================================== */
+
+.app-layout {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+}
+
+.sidebar {
+    width: 250px;
+    min-width: 250px;
+    height: 100vh;
+
+    background: var(--primary);
+    color: var(--navy);
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 20px 18px 15px;
+    box-sizing: border-box;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 4px 8px 18px;
+}
+
+.brand-icon {
+    width: 42px;
+    height: 42px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.75);
+    color: var(--navy);
+
+    font-size: 21px;
+}
+
+.brand-text h2 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    margin: 0;
+}
+
+.brand-text p {
+    font-size: 11.5px;
+    opacity: 0.8;
+    margin: 0;
+    margin-top: 2px;
+}
+
+.nav-heading {
+    padding: 0 12px;
+    margin-bottom: 12px;
+
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    opacity: 0.75;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.nav-link {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+
+    padding: 13px 14px;
+    border-radius: 9px;
+
+    text-decoration: none;
+    color: #193B59;
+
+    font-size: 14.5px;
+    font-weight: 500;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.nav-link i {
+    width: 18px;
+    text-align: center;
+    font-size: 16px;
+}
+
+.nav-link:hover {
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.nav-link.active {
+    background: var(--navy);
+    color: white;
+    font-weight: 600;
+    box-shadow: 0 3px 8px rgba(20, 44, 78, 0.12);
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    padding: 22px 8px 0;
+}
+
+.system-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 11px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.45);
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.sidebar-bottom > p {
+    margin-top: 14px;
+    font-size: 11px;
+    opacity: 0.8;
+}
+
+
+/* ==================================================
+   3. HEADER AND PROFILE
+   ================================================== */
+
+.main-content {
+    position: relative;
+    flex: 1;
+    height: 100vh;
+    overflow-y: auto; /* if want fixed: overflow: hidden; */
+    margin: 0 !important;
+    width: auto !important;
+    box-sizing: border-box;
+    padding: 14px 24px;
+
+}
+
+/* put all sections into one page
+.dashboard-scaler{
+    transform: scale(0.65);
+    transform-origin: top left;
+    width: 153%;
+}
+*/
+
+
+
+.top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    
+}
+
+.breadcrumb {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
+    color: var(--primary-dark);
+    margin-bottom: 5px;
+}
+
+.page-heading h1 {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -0.5px;
+    color: var(--navy);
+}
+
+.last-refreshed {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 20px;
+}
+
+.refresh-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 14px;
+    border: 1px solid #CFDFEB;
+    border-radius: 8px;
+
+    background: white;
+    color: var(--navy);
+    font-weight: 600;
+    font-size: 12px;
+
+    transition: background-color 0.2s ease;
+}
+
+.refresh-button:hover {
+    background: #EAF4FA;
+}
+
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background: #DDEBF5;
+    color: var(--navy);
+    font-size: 17px;
+}
+
+.profile-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-info strong {
+    font-size: 12px;
+    color: var(--navy);
+}
+
+.profile-info span {
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+
+/* ==================================================
+   4. KPI CARDS
+   CSS reference: MDN CSS Grid Layout
+   ================================================== */
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+    /* keep all 4 cards in one row */
+    width: 100%;
+    align-items: stretch;
+}
+
+.kpi-card {
+    min-width: 0;
+    height: 110px;
+    overflow: hidden;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    box-shadow: var(--shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+    display: flex;
+    flex-direction: column;
+}
+
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 18px rgba(31, 51, 73, 0.09);
+}
+
+/* card title bar */
+.kpi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    padding: 8px 12px;
+    background: var(--navy);
+    color: white;
+
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kpi-header i {
+    font-size: 16px;
+    color: #B8DDF2;
+    flex-shrink: 0;
+}
+
+.kpi-body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 12px;
+}
+
+.kpi-body h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.8px;
+    line-height: 1.2;
+    color: var(--navy);
+}
+
+.kpi-body p {
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: 15px;
+}
+
+
+/* ==================================================
+   5. SECTION HEADINGS
+   ================================================== */
+
+.section {
+    margin-bottom: 10px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    margin-bottom: 6px;
+}
+
+.section-heading h2 {
+    font-size: 20px;
+    font-weight: 750;
+    color: var(--navy);
+}
+
+.section-heading p {
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.section-tag {
+    padding: 7px 11px;
+    border-radius: 20px;
+
+    background: #E2EEF7;
+    color: var(--primary-dark);
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+
+/* ==================================================
+   6. EXCEPTION MONITORING CARDS
+   ================================================== */
+.exception-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.exception-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+
+    box-shadow: var(--shadow);
+    padding: 12px;
+
+    height: var(--exception-card-height, 350px);
+}
+
+.exception-card-header {
+    margin-bottom: 8px;
+}
+
+.exception-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.exception-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+    font-size: 15px;
+}
+
+.exception-icon.red {
+    color: var(--red);
+    background: var(--red-bg);
+}
+
+.exception-icon.amber {
+    color: var(--amber);
+    background: var(--amber-bg);
+}
+
+.exception-icon.blue {
+    color: var(--blue);
+    background: var(--blue-bg);
+}
+
+.exception-title h3 {
+    color: var(--navy);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 0 0 2px;
+}
+
+.exception-title p {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-top: 1px;
+}
+
+.exception-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+.exception-total > div {
+    display: flex;
+    flex-direction: column;
+}
+
+.exception-total > div strong {
+    font-size: 26px;
+    line-height: 1.1;
+    color: var(--navy);
+}
+
+.exception-total > div span {
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.open-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    color: var(--green);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    background: #36A575;
+}
+
+.priority-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+
+    padding: 9px 0;
+}
+
+.priority-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.priority-item strong {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.priority-badge {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 4px 8px;
+    border-radius: 5px;
+
+    font-size: 12px;
+    line-height: 1.3;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.priority-badge.critical {
+    color: #B42318;
+    background: #FEE4E2;
+}
+
+.priority-badge.high {
+    color: #C2410C;
+    background: #FFEDD5;
+}
+
+.priority-badge.medium {
+    color: #946200;
+    background: #FEF3C7;
+}
+
+.latest-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    padding: 8px 0 6px;
+    border-top: 1px solid var(--border);
+}
+
+.latest-heading h4 {
+    color: var(--navy);
+    font-size: 15px;
+}
+
+.latest-heading > span {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.exception-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+}
+
+.exception-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+
+    padding: 7px 0;
+    border-bottom: 1px solid #EDF1F5;
+}
+
+.exception-record {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+}
+
+.exception-record strong {
+    color: var(--navy);
+    font-size: 14px;
+}
+
+.exception-record > span {
+    color: var(--primary-dark);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.exception-record small {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.exception-record-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: 4px;
+}
+
+.exception-record-status small {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+.view-all-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    margin-top: auto;
+    padding-top: 8px;
+
+    color: var(--primary-dark);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.view-all-link:hover {
+    color: var(--navy);
+}
+
+.empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    min-height: 90px;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.empty-state i {
+    color: var(--green);
+}
+
+
+/* ==================================================
+   7. OPERATIONS OVERVIEW CARDS
+   ================================================== */
+
+.operations-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+}
+
+.overview-card {
+    min-width: 0;
+    padding: 12px 14px;
+
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+
+    box-shadow: var(--shadow);
+}
+
+.card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+
+    margin-bottom: 8px;
+}
+
+.card-heading h3 {
+    color: var(--navy);
+    font-size: 16px;
+    font-weight: 750;
+}
+
+.card-heading p {
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 13.5px;
+}
+
+.heading-icon {
+    color: var(--primary-dark);
+    font-size: 18px;
+}
+
+.chart-container {
+    position: relative;
+    width: 100%;
+    height: 147px;
+}
+
+
+/* Inventory list */
+
+.inventory-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.inventory-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 8.5px 0;
+    border-bottom: 1px solid #EDF1F5;
+}
+
+.inventory-row:last-child {
+    border-bottom: none;
+}
+
+.inventory-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.inventory-label > span:last-child {
+    color: var(--text-secondary);
+    font-size: 15px;
+}
+
+.inventory-row > strong {
+    color: var(--navy);
+    font-size: 15px;
+}
+
+.inventory-icon {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+.inventory-icon.blue {
+    background: var(--blue-bg);
+    color: var(--blue);
+}
+
+.inventory-icon.green {
+    background: var(--green-bg);
+    color: var(--green);
+}
+
+.inventory-icon.amber {
+    background: var(--amber-bg);
+    color: var(--amber);
+}
+
+.inventory-icon.red {
+    background: var(--red-bg);
+    color: var(--red);
+}
+
+
+/* Owner list */
+
+.owner-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.owner-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    padding: 9px 0;
+    border-bottom: 1px solid #EDF1F5;
+}
+
+.owner-row:last-child {
+    border-bottom: none;
+}
+
+.owner-details {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.owner-avatar {
+    width: 29px;
+    height: 29px;
+    flex-shrink: 0;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background: #E6F0F8;
+    color: var(--primary-dark);
+    border-radius: 50%;
+    font-size: 13px;
+}
+
+.owner-details > span {
+    font-size: 15px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.owner-row > strong {
+    color: var(--navy);
+    font-size: 15px;
+}
+
+
+/* ==================================================
+   8. FOOTER
+   ================================================== */
+
+.page-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 20px 0 5px;
+    border-top: 1px solid var(--border);
+
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+
+/* ==================================================
+   9. RESPONSIVE DESIGN
+   CSS reference: MDN CSS media queries
+   ================================================== */
+
+@media (max-width: 1250px) {
+    .sidebar {
+        width: 220px;
+        min-width: 220px;
+    }
+
+    .main-content {
+        padding: 25px 22px;
+    }
+
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .operations-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .operations-grid > :last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 900px) {
+    .sidebar {
+        width: 190px;
+        min-width: 190px;
+        padding: 22px 12px;
+    }
+
+    .main-content {
+        padding: 22px 18px;
+    }
+
+    .top-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .header-actions {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    .exception-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .exception-list {
+        max-height: 300px;
+    }
+}
+
+@media (max-width: 600px) {
+    .app-layout {
+        flex-direction: column;
+        display: block;
+        width: 100%;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+    }
+
+    .sidebar {               /* Fixed sidebar */
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+
+        width: 250px;
+        min-width: 250px;
+        height: 100vh;
+
+        overflow-y: auto;
+        box-sizing: border-box;
+        z-index: 100;
+    }
+
+    .brand {
+        padding: 0 4px 18px;
+    }
+
+    .nav-heading,
+    .sidebar-bottom {
+        display: none;
+    }
+
+    .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .nav-link {
+        padding: 10px;
+        gap: 7px;
+        font-size: 11px;
+    }
+
+    .nav-link i {
+        font-size: 13px;
+    }
+
+    .main-content {
+        padding: 22px 14px;
+    }
+
+    .page-heading h1 {
+        font-size: 28px;
+    }
+
+    .header-actions {
+        align-items: flex-start;
+        flex-direction: column-reverse;
+        gap: 14px;
+    }
+
+    .profile {
+        width: 100%;
+    }
+
+    .kpi-grid,
+    .operations-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .operations-grid > :last-child {
+        grid-column: auto;
+    }
+
+    .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .page-footer {
+        flex-direction: column;
+        gap: 5px;
+    }
+}
