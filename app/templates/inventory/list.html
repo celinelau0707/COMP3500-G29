@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+<h2 class="h4">Inventory</h2>
+<a href="{{ url_for('inventory.add_item') }}" class="btn btn-primary mb-3">Add Item</a>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<table class="table table-bordered">
+  <thead>
+    <tr>
+      <th>SKU</th>
+      <th>Product</th>
+      <th>Current stock</th>
+      <th>Minimum stock level</th>
+      <th>Location</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <!--mark when storage is lower than minimum_stock_level-->
+    <tr class="{% if item.low_stock %}table-danger{% endif %}">
+      <td>{{ item.sku }}</td>
+      <td>{{ item.product_name }}</td>
+      <td>{{ item.current_stock }}</td>
+      <td>{{ item.minimum_stock_level }}</td>
+      <td>{{ item.location }}</td>
+      <td><a href="{{ url_for('inventory.update_item', item_id=item._id) }}" class="btn btn-sm btn-warning">Update</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

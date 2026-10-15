@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Update' if item else 'Add' }} Item{% endblock %}
+
+{% block content %}
+<h2 class="h4">{{ 'Update' if item else 'Add' }} Item</h2>
+<form method="post">
+  <div class="mb-3">
+    <label>SKU</label>
+    <input name="sku" value="{{ item.sku if item }}" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label>Product Name</label>
+    <input name="product_name" value="{{ item.product_name if item }}" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label>Current stock</label>
+    <input type="number" name="current_stock" value="{{ item.current_stock if item }}" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label>Minimum stock level</label>
+    <input type="number" name="minimum_stock_level" value="{{ item.minimum_stock_level if item }}" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label>Location</label>
+    <input name="location" value="{{ item.location if item }}" class="form-control">
+  </div>
+  <button type="submit" class="btn btn-success">Save</button>
+</form>
+{% endblock %}
