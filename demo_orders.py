@@ -2,7 +2,7 @@
 
     python demo_orders.py
 
-Then open http://127.0.0.1:5000/orders/
+Then open http://127.0.0.1:5000/orders/manage
 The real app (app.py / app factory) will register orders_bp the same way.
 """
 from flask import Flask
