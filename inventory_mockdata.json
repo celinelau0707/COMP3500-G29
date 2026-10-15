@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "sku": "SKU-001",
+    "product_name": "Product A",
+    "unit_price": 10.5,
+    "minimum_stock_level": 10,
+    "current_stock": 15,
+    "location": "Zone 1",
+    "created_at": "2025-10-12T00:00:00Z",
+    "updated_at": "2025-10-12T00:00:00Z"
+  },
+  {
+    "_id": 2,
+    "sku": "SKU-002",
+    "product_name": "Product B",
+    "unit_price": 11,
+    "minimum_stock_level": 10,
+    "current_stock": 3,
+    "location": "Zone 2",
+    "created_at": "2025-10-12T00:00:00Z",
+    "updated_at": "2025-10-12T00:00:00Z"
+  },
+  {
+    "_id": 3,
+    "sku": "SKU-003",
+    "product_name": "Product C",
+    "unit_price": 23,
+    "minimum_stock_level": 10,
+    "current_stock": 15,
+    "location": "Zone 1",
+    "created_at": "2025-10-12T00:00:00Z",
+    "updated_at": "2025-10-12T00:00:00Z"
+  },
+  {
+    "_id": 4,
+    "sku": "SKU-004",
+    "product_name": "Product D",
+    "unit_price": 5,
+    "minimum_stock_level": 3,
+    "current_stock": 15,
+    "location": "Zone 3",
+    "created_at": "2025-10-12T00:00:00Z",
+    "updated_at": "2025-10-12T00:00:00Z"
+  }
+]
