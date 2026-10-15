@@ -1,5 +1,6 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, render_template, request
 from app.orders.services import (
+    ALLOWED_TRANSITIONS,
     ORDER_STATUSES,
     create_order,
     get_all_orders,
@@ -10,7 +11,17 @@ from app.orders.services import (
     update_order_status,
 )
 
-orders_bp = Blueprint("orders", __name__)
+orders_bp = Blueprint("orders", __name__, template_folder="templates")
+
+
+@orders_bp.route("/manage", methods=["GET"])
+def manage_orders():
+    """The order management web page (HTML). The JSON API is below."""
+    return render_template(
+        "orders/manage.html",
+        statuses=ORDER_STATUSES,
+        transitions=ALLOWED_TRANSITIONS,
+    )
 
 
 @orders_bp.route("/", methods=["GET"])
