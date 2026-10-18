@@ -2,14 +2,16 @@
 
     python demo_orders.py
 
-Then open http://127.0.0.1:5000/orders/
-The real app (app.py / app factory) will register orders_bp the same way.
+Web page:  http://127.0.0.1:5000/orders/
+JSON API:  http://127.0.0.1:5000/api/orders
+The real app (app.py / app factory) registers the two blueprints the same way.
 """
 from flask import Flask
-from app.orders import orders_bp
+from app.orders import orders_bp, orders_pages_bp
 
 app = Flask(__name__)
-app.register_blueprint(orders_bp, url_prefix="/orders")
+app.register_blueprint(orders_bp, url_prefix="/api/orders")
+app.register_blueprint(orders_pages_bp, url_prefix="/orders")
 
 if __name__ == "__main__":
     app.run(debug=True)

@@ -1,10 +1,15 @@
+import re
+from datetime import datetime, timezone
+
 import pytest
 from flask import Flask
 
 from app.orders import services
-from app.orders.routes import orders_bp
+from app.orders.repository import InMemoryOrderRepository, get_repository, set_repository
+from app.orders.routes import orders_bp, orders_pages_bp
 
 ITEM = {"sku": "SKU9", "product_name": "Test product", "quantity": 3, "unit_price": 10}
+YEAR = datetime.now(timezone.utc).year
 
 
 @pytest.fixture(autouse=True)
@@ -16,7 +21,8 @@ def fresh_data():
 @pytest.fixture
 def client():
     app = Flask(__name__)
-    app.register_blueprint(orders_bp, url_prefix="/orders")
+    app.register_blueprint(orders_bp, url_prefix="/api/orders")
+    app.register_blueprint(orders_pages_bp, url_prefix="/orders")
     return app.test_client()
 
 
@@ -25,6 +31,7 @@ def client():
 def test_create_order_matches_schema_v1():
     ok, order = services.create_order("ORD-T1", "Test Customer", "2026-11-01", [ITEM])
     assert ok
+    assert re.fullmatch(r"[0-9a-f]{24}", order["_id"])
     assert order["status"] == "Pending"
     assert order["expected_delivery_date"] == "2026-11-01T00:00:00Z"
     assert order["actual_delivery_date"] is None
@@ -34,6 +41,19 @@ def test_create_order_matches_schema_v1():
     for field in ("order_number", "customer_name", "status", "created_by",
                   "expected_delivery_date", "items", "created_at", "updated_at"):
         assert field in order
+
+
+def test_order_number_is_generated_when_blank():
+    ok, first = services.create_order("", "A", "", [ITEM])
+    ok2, second = services.create_order(None, "B", "", [ITEM])
+    assert ok and ok2
+    assert first["order_number"] == f"ORD-{YEAR}-0005"   # 4 sample orders exist
+    assert second["order_number"] == f"ORD-{YEAR}-0006"
+
+
+def test_explicit_order_number_still_works():
+    ok, order = services.create_order("ORD-T10", "A", "", [ITEM])
+    assert ok and order["order_number"] == "ORD-T10"
 
 
 def test_create_order_without_date_is_allowed():
@@ -49,9 +69,9 @@ def test_create_order_without_items_is_allowed():
     assert services.create_order("ORD-T9", "A", "", [])[0]
 
 
-def test_create_order_missing_fields():
-    assert services.create_order("", "Someone", "", [ITEM])[0] is False
+def test_create_order_needs_customer_name():
     assert services.create_order("ORD-T3", "   ", "", [ITEM])[0] is False
+    assert services.create_order("", None, "", [ITEM])[0] is False
     assert services.create_order(None, 123, "", [ITEM])[0] is False
 
 
@@ -97,6 +117,7 @@ def test_update_order_details():
     assert order["customer_name"] == "New Name"
     assert order["notes"] == "Fragile"
     assert order["order_number"] == "ORD-2026-0001"
+    assert services.get_order("ORD-2026-0001")["customer_name"] == "New Name"
 
 
 def test_update_order_items_recalculates_subtotal():
@@ -161,6 +182,8 @@ def test_status_history_is_recorded():
     assert [e["status"] for e in history] == ["Pending", "Departed"]
     assert history[-1]["actor"] == "cs_staff"
     assert history[-1]["note"] == "Left depot"
+    # _id format from Schema v1: <order_number>::<status>::<event_time>
+    assert history[-1]["_id"] == f"ORD-2026-0001::Departed::{history[-1]['event_time']}"
 
     # A rejected change must not be logged.
     services.update_order_status("ORD-2026-0001", "Pending")
@@ -174,15 +197,17 @@ def test_new_order_gets_first_history_event():
 
 # ------------------------------------------------------ summary and filtering
 
-def test_summary_counts():
+def test_summary_matches_dashboard_format():
     summary = services.get_order_summary()
     assert summary["total_orders"] == 4
-    assert summary["active_orders"] == 4
-    assert summary["by_status"]["Pending"] == 2
-    assert summary["by_status"]["Customs On Hold"] == 1
+    assert summary["total_active_orders"] == 4
+    assert summary["orders_by_status"]["Pending"] == 2
+    assert summary["orders_by_status"]["Customs On Hold"] == 1
+    assert set(summary["orders_by_status"]) == set(services.ORDER_STATUSES)
 
+    services.update_order_status("ORD-2026-0002", "Departed")
     services.update_order_status("ORD-2026-0002", "Complete")
-    assert services.get_order_summary()["active_orders"] == 3
+    assert services.get_order_summary()["total_active_orders"] == 3
 
 
 def test_filter_by_status():
@@ -190,60 +215,104 @@ def test_filter_by_status():
     assert {o["order_number"] for o in pending} == {"ORD-2026-0001", "ORD-2026-0004"}
 
 
+# --------------------------------------------------- storage (the DB "seam")
+
+def test_sample_orders_have_schema_ids():
+    for order in services.get_all_orders():
+        assert re.fullmatch(r"[0-9a-f]{24}", order["_id"])
+
+
+def test_services_use_whatever_repository_is_set():
+    set_repository(InMemoryOrderRepository())      # empty storage
+    assert services.get_all_orders() == []
+    ok, order = services.create_order("", "Fresh", "", [ITEM])
+    assert ok and order["order_number"] == f"ORD-{YEAR}-0001"
+    assert get_repository().get_order(order["order_number"]) is order
+
+
 # ------------------------------------------------------------------- the API
 
 NEW_ORDER = {
-    "order_number": "ORD-API-1",
     "customer_name": "API Customer",
-    "expected_delivery_date": "2026-11-05",
     "items": [ITEM],
 }
 
 
 def test_api_list_and_filter(client):
-    assert len(client.get("/orders/").get_json()) == 4
-    assert len(client.get("/orders/?status=Pending").get_json()) == 2
-    assert client.get("/orders/?status=Bogus").status_code == 400
+    assert len(client.get("/api/orders/").get_json()) == 4
+    assert len(client.get("/api/orders?status=Pending").get_json()) == 2
+    assert client.get("/api/orders?status=Bogus").status_code == 400
+
+
+def test_api_works_without_trailing_slash(client):
+    assert client.get("/api/orders").status_code == 200
+    assert client.post("/api/orders", json=NEW_ORDER).status_code == 201
 
 
 def test_api_detail(client):
-    assert client.get("/orders/ORD-2026-0001").status_code == 200
-    assert client.get("/orders/NOPE").status_code == 404
+    assert client.get("/api/orders/ORD-2026-0001").status_code == 200
+    assert client.get("/api/orders/NOPE").status_code == 404
 
 
-def test_api_create(client):
-    good = client.post("/orders/", json=NEW_ORDER)
+def test_api_create_with_agreed_input(client):
+    """Interface: POST /api/orders with customer_name and items[] only."""
+    good = client.post("/api/orders", json=NEW_ORDER)
     assert good.status_code == 201
-    assert good.get_json()["status"] == "Pending"
+    body = good.get_json()
+    assert body["status"] == "Pending"
+    assert body["order_number"].startswith(f"ORD-{YEAR}-")
+    assert client.get(f"/api/orders/{body['order_number']}").status_code == 200
 
-    assert client.post("/orders/", json={}).status_code == 400
-    assert client.post("/orders/", data="not json").status_code == 400
-    assert client.post("/orders/", json=NEW_ORDER).status_code == 400  # duplicate
-    assert client.post("/orders/", json={**NEW_ORDER, "order_number": "X", "items": "bad"}).status_code == 400
-    assert client.post("/orders/", json={"order_number": "Y", "customer_name": "No items"}).status_code == 201
+
+def test_api_create_errors(client):
+    assert client.post("/api/orders", json={}).status_code == 400
+    assert client.post("/api/orders", data="not json").status_code == 400
+    assert client.post("/api/orders", json={**NEW_ORDER, "items": "bad"}).status_code == 400
+    assert client.post("/api/orders", json={
+        **NEW_ORDER, "order_number": "ORD-2026-0001"
+    }).status_code == 400  # duplicate
+    assert client.post("/api/orders", json={"customer_name": "No items"}).status_code == 201
 
 
 def test_api_edit(client):
-    ok = client.patch("/orders/ORD-2026-0001", json={"customer_name": "Edited"})
+    ok = client.patch("/api/orders/ORD-2026-0001", json={"customer_name": "Edited"})
     assert ok.status_code == 200
     assert ok.get_json()["customer_name"] == "Edited"
 
-    assert client.patch("/orders/ORD-2026-0001", json={}).status_code == 400
-    assert client.patch("/orders/NOPE", json={"customer_name": "x"}).status_code == 404
+    assert client.patch("/api/orders/ORD-2026-0001", json={}).status_code == 400
+    assert client.patch("/api/orders/NOPE", json={"customer_name": "x"}).status_code == 404
 
 
-def test_api_status_and_history(client):
-    url = "/orders/ORD-2026-0001/status"
-    assert client.patch(url, json={"status": "Departed", "note": "On the way"}).status_code == 200
+def test_api_status_actor_note_and_history(client):
+    """Interface: PATCH /api/orders/{order_number}/status with status, actor, note."""
+    url = "/api/orders/ORD-2026-0001/status"
+    ok = client.patch(url, json={"status": "Departed", "actor": "alice", "note": "On the way"})
+    assert ok.status_code == 200
     assert client.patch(url, json={"status": "Bogus"}).status_code == 400
     assert client.patch(url, json={"status": "Pending"}).status_code == 400
-    assert client.patch("/orders/NOPE/status", json={"status": "Departed"}).status_code == 404
+    assert client.patch("/api/orders/NOPE/status", json={"status": "Departed"}).status_code == 404
 
-    history = client.get("/orders/ORD-2026-0001/history").get_json()
+    history = client.get("/api/orders/ORD-2026-0001/history").get_json()
     assert [e["status"] for e in history] == ["Pending", "Departed"]
-    assert client.get("/orders/NOPE/history").status_code == 404
+    assert history[-1]["actor"] == "alice"
+    assert history[-1]["note"] == "On the way"
+    assert client.get("/api/orders/NOPE/history").status_code == 404
 
 
 def test_api_summary(client):
-    data = client.get("/orders/summary").get_json()
+    data = client.get("/api/orders/summary").get_json()
     assert data["total_orders"] == 4
+    assert data["total_active_orders"] == 4
+    assert "Customs On Hold" in data["orders_by_status"]
+
+
+# ------------------------------------------------------------------ the page
+
+@pytest.mark.parametrize("url", ["/orders/", "/orders/manage"])
+def test_manage_page_renders(client, url):
+    response = client.get(url)
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Order Management" in html
+    assert "Customs On Hold" in html               # statuses are passed to the page
+    assert 'const API = "/api/orders/";' in html   # JS calls the JSON API

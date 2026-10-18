@@ -1,5 +1,12 @@
 import math
+import secrets
 from datetime import datetime, timedelta, timezone
+
+from app.orders.repository import (
+    InMemoryOrderRepository,
+    get_repository,
+    set_repository,
+)
 
 # The four order statuses agreed by the group.
 ORDER_STATUSES = [
@@ -9,7 +16,7 @@ ORDER_STATUSES = [
     "Complete",
 ]
 
-# ASSUMPTION - confirm with the team (especially Venus, whose delayed-order
+# ASSUMPTION - confirm with the team (especially delayed-order
 # rule depends on this). The project scope lists the four statuses but does
 # not say which moves are allowed. To relax a rule, just edit this table.
 ALLOWED_TRANSITIONS = {
@@ -19,7 +26,7 @@ ALLOWED_TRANSITIONS = {
     "Complete": [],
 }
 
-# Same UTC timestamp format that Jasmine's seed script writes to MongoDB.
+# Same UTC timestamp format that schema uses (ISO 8601).
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 DATE_FORMAT = "%Y-%m-%d"
 
@@ -27,6 +34,11 @@ DATE_FORMAT = "%Y-%m-%d"
 def _now(delta_days=0):
     moment = datetime.now(timezone.utc) - timedelta(days=delta_days)
     return moment.strftime(ISO_FORMAT)
+
+
+def _new_id():
+    """24-character hex string, the _id format agreed in Schema v1."""
+    return secrets.token_hex(12)
 
 
 # ---------------------------------------------------------------- validation
@@ -65,12 +77,12 @@ def validate_items(items):
     """Check and complete the embedded order items.
 
     The items list is optional (project scope: an order links to products
-    "where necessary"), so None or [] is fine. The README only says
-    "items[]", so the item fields follow Jasmine's seed script.
+    "where necessary"), so None or [] is fine.
 
-    Each item needs: sku, product_name, quantity, unit_price.
-    inventory_item_id is optional for now (it will come from Adela's
-    inventory module later). subtotal is calculated here.
+    Each item needs: sku, product_name, quantity, unit_price (Schema v1).
+    inventory_item_id is optional for now: it will be filled in from
+    Adela's inventory module when the two are connected.
+    subtotal (quantity x unit_price) is calculated here.
 
     Returns (True, cleaned_items) or (False, error_message).
     """
@@ -133,23 +145,36 @@ def _validate_email(value):
 
 # --------------------------------------------------------------- sample data
 
+def _make_event(order_number, status, actor, note, event_time):
+    """One row of order_status_events (the _id format is from Schema v1)."""
+    return {
+        "_id": f"{order_number}::{status}::{event_time}",
+        "order_number": order_number,
+        "status": status,
+        "event_time": event_time,
+        "actor": actor,
+        "note": note,
+    }
+
+
 def _build_sample_orders():
-    """Temporary mock data (same shape as Schema v1), replaced by MongoDB later."""
+    """Temporary mock data (same shape as Schema v1)."""
     def make(number, name, status, due_in_days, age_days, sku, product, qty, price):
         ok, items = validate_items([{
             "sku": sku, "product_name": product,
             "quantity": qty, "unit_price": price,
         }])
         return {
+            "_id": _new_id(),
             "order_number": number,
             "customer_name": name,
             "customer_email": None,
             "status": status,
             "created_by": "demo_user",
+            "items": items,
             "expected_delivery_date": _now(-due_in_days),
             "actual_delivery_date": None,
             "notes": None,
-            "items": items,
             "created_at": _now(age_days),
             "updated_at": _now(age_days),
         }
@@ -163,30 +188,18 @@ def _build_sample_orders():
     ]
 
 
-_orders = []          # Resets when the Python program restarts.
-_status_events = []   # Mirrors Jasmine's order_status_events collection.
-
-
-def _record_event(order_number, status, actor, note, event_time=None):
-    _status_events.append({
-        "order_number": order_number,
-        "status": status,
-        "event_time": event_time or _now(),
-        "actor": actor,
-        "note": note,
-    })
-
-
 def reset_sample_data():
-    """Restore the mock data (also used by tests)."""
-    _orders[:] = _build_sample_orders()
-    _status_events[:] = []
-    for order in _orders:
-        _record_event(order["order_number"], "Pending", "demo_user",
-                      "Order created", order["created_at"])
+    """Use a fresh in-memory repository filled with the mock data."""
+    orders = _build_sample_orders()
+    events = []
+    for order in orders:
+        number = order["order_number"]
+        events.append(_make_event(number, "Pending", "demo_user",
+                                  "Order created", order["created_at"]))
         if order["status"] != "Pending":
-            _record_event(order["order_number"], order["status"], "demo_user",
-                          "Sample data", order["updated_at"])
+            events.append(_make_event(number, order["status"], "demo_user",
+                                      "Sample data", order["updated_at"]))
+    set_repository(InMemoryOrderRepository(orders, events))
 
 
 reset_sample_data()
@@ -196,12 +209,8 @@ reset_sample_data()
 
 def get_all_orders(status=None):
     """Return all orders, newest first. Optionally filter by status."""
-    orders = _orders
-    if status:
-        orders = [order for order in orders if order["status"] == status]
-
     return sorted(
-        orders,
+        get_repository().list_orders(status),
         key=lambda order: order["created_at"],
         reverse=True,
     )
@@ -209,32 +218,43 @@ def get_all_orders(status=None):
 
 def get_order(order_number):
     """Find an order using its order number."""
-    for order in _orders:
-        if order["order_number"] == order_number:
-            return order
-
-    return None
+    return get_repository().get_order(order_number)
 
 
 def get_status_history(order_number):
     """Return the status events of one order, oldest first."""
-    return [e for e in _status_events if e["order_number"] == order_number]
+    return get_repository().list_events(order_number)
 
 
 def get_order_summary():
-    """Counts for the dashboard (Teresa): total, active, and by status."""
-    by_status = {status: 0 for status in ORDER_STATUSES}
-    for order in _orders:
-        if order["status"] in by_status:
-            by_status[order["status"]] += 1
+    """Counts for the dashboard. Key names follow Jasmine's summary format.
 
-    active = sum(1 for order in _orders if order["status"] != "Complete")
+    "Active" here means every order that is not Complete.
+    """
+    orders = get_repository().list_orders()
+
+    orders_by_status = {status: 0 for status in ORDER_STATUSES}
+    for order in orders:
+        if order["status"] in orders_by_status:
+            orders_by_status[order["status"]] += 1
 
     return {
-        "total_orders": len(_orders),
-        "active_orders": active,
-        "by_status": by_status,
+        "total_orders": len(orders),
+        "total_active_orders": sum(1 for o in orders if o["status"] != "Complete"),
+        "orders_by_status": orders_by_status,
     }
+
+
+def _next_order_number():
+    """Next free number in the Schema v1 format, e.g. ORD-2026-0005."""
+    prefix = f"ORD-{datetime.now(timezone.utc).year}-"
+    highest = 0
+    for order in get_repository().list_orders():
+        number = order["order_number"]
+        suffix = number[len(prefix):]
+        if number.startswith(prefix) and suffix.isdigit():
+            highest = max(highest, int(suffix))
+    return f"{prefix}{highest + 1:04d}"
 
 
 # ------------------------------------------------------------------ changes
@@ -250,16 +270,18 @@ def create_order(
 ):
     """Create a new order with Pending status.
 
+    order_number may be left blank: the next ORD-<year>-<number> is used
+    (the agreed interface only sends customer_name and items).
     created_by is "demo_user" until Celine's login module can supply
-    the logged-in user.
+    the logged-in user's _id.
     """
     order_number = _clean_text(order_number)
     customer_name = _clean_text(customer_name)
 
-    if not order_number or not customer_name:
-        return False, "Order number and customer name are required."
+    if not customer_name:
+        return False, "Customer name is required."
 
-    if get_order(order_number) is not None:
+    if order_number and get_order(order_number) is not None:
         return False, "This order number already exists."
 
     ok, expected_delivery_date = validate_date(expected_delivery_date)
@@ -274,26 +296,32 @@ def create_order(
     if not ok:
         return False, customer_email
 
+    if not order_number:
+        order_number = _next_order_number()
+
     now = _now()
 
     new_order = {
+        "_id": _new_id(),
         "order_number": order_number,
         "customer_name": customer_name,
         "customer_email": customer_email,
         "status": "Pending",
         "created_by": created_by,
+        "items": items,
         "expected_delivery_date": expected_delivery_date,
         "actual_delivery_date": None,
         "notes": _clean_text(notes) or None,
-        "items": items,
         "created_at": now,
         "updated_at": now,
     }
 
-    _orders.append(new_order)
-    _record_event(order_number, "Pending", created_by, "Order created", now)
+    repository = get_repository()
+    saved = repository.insert_order(new_order)
+    repository.add_event(_make_event(order_number, "Pending", created_by,
+                                     "Order created", now))
 
-    return True, new_order
+    return True, saved
 
 
 def update_order(
@@ -309,9 +337,7 @@ def update_order(
     The order number and the status cannot be changed here; use
     update_order_status() for the status.
     """
-    order = get_order(order_number)
-
-    if order is None:
+    if get_order(order_number) is None:
         return False, "Order not found."
 
     if all(v is None for v in (
@@ -349,10 +375,9 @@ def update_order(
     if notes is not None:
         changes["notes"] = _clean_text(notes) or None
 
-    order.update(changes)
-    order["updated_at"] = _now()
+    changes["updated_at"] = _now()
 
-    return True, order
+    return True, get_repository().update_order(order_number, changes)
 
 
 def update_order_status(order_number, new_status, actor="demo_user", note=""):
@@ -374,11 +399,17 @@ def update_order_status(order_number, new_status, actor="demo_user", note=""):
         return False, f"Cannot change status from '{current}' to '{new_status}'."
 
     now = _now()
-    order["status"] = new_status
-    order["updated_at"] = now
+    changes = {"status": new_status, "updated_at": now}
     if new_status == "Complete":
-        order["actual_delivery_date"] = now
+        changes["actual_delivery_date"] = now
 
-    _record_event(order_number, new_status, actor, _clean_text(note) or None, now)
+    repository = get_repository()
+    updated = repository.update_order(order_number, changes)
+    repository.add_event(_make_event(
+        order_number, new_status,
+        _clean_text(actor) or "demo_user",
+        _clean_text(note) or None,
+        now,
+    ))
 
-    return True, order
+    return True, updated
