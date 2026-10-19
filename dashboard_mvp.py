@@ -1,7 +1,10 @@
-from pathlib import Path
+import os
+from dotenv import load_dotenv
 from pymongo import MongoClient
 
-MONGO_URI = "mongodb+srv://Kuro:abc12345678@cluster0.n5hfjhx.mongodb.net/admin?retryWrites=true&w=majority"
+load_dotenv()
+
+MONGO_URI = os.getenv("MONGO_URI")
 client = MongoClient(MONGO_URI)
 db = client["Schema"]
 
