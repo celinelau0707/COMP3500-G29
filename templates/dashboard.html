@@ -216,31 +216,33 @@
                             </div>
 
                             <div class="exception-list">
+                                {% set active_latest = [] %}
                                 {% for exception in exception_panel.latest %}
-                                {% if exception.status in ['Open','In Progress'] %}
+                                    {% if exception.status in ['Open','In Progress'] %}
+                                        {%set _ = active_latest.append(exception) %}
+                                        <div class="exception-row">
+                                            <div class="exception-record">
+                                                <strong>{{exception.exception_id}}</strong>
+                                                <span>{{exception.reference}}</span>
+                                                <small>{{exception.owner}}</small>
+                                            </div>
 
-                                <div class="exception-row">
-                                    <div class="exception-record">
-                                        <strong>{{exception.exception_id}}</strong>
-                                        <span>{{exception.reference}}</span>
-                                        <small>{{exception.owner}}</small>
-                                    </div>
+                                            <div class="exception-record-status">
+                                                <span class="priority-badge {{exception.priority|lower}}">
+                                                    {{exception.priority}}
+                                                </span>
+                                                <small>{{exception.status}}</small>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
 
-                                    <div class="exception-record-status">
-                                        <span class="priority-badge
-                                        {{exception.priority|lower}}">
-                                            {{exception.priority}}
-                                        </span>
-                                        <small>{{exception.status}}</small>
-                                    </div>
-                                </div>
-                                {% endif %}
-                                {% else %}
+                                {% if active_latest | length == 0 %}
                                 <div class="empty-state">
                                     <i class="fa-solid fa-circle-check"></i>
                                     <p>No exceptions found.</p>
                                 </div>
-                                {% endfor %}
+                                {% endif %}
                             </div>
 
                             <a href="{{url_for('exceptions_page', exception_type=panel.key)}}" class="view-all-link">
