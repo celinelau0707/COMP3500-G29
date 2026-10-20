@@ -1,30 +1,50 @@
 """Data access for users and roles.
 
-Temporary JSON-backed store so the login module can be built before the
-database is ready (allowed by the project's Database Dependency Rule).
-
-Will need to be rewrite once MongoDB Schema and Connection done.
+Requires MONGO_URI (and optionally MONGO_DB_NAME) in the project `.env`.
 """
-import json
 import os
+import re
+import secrets
 from datetime import datetime, timezone
+from urllib.parse import quote_plus
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+from dotenv import load_dotenv
+from pymongo import MongoClient, ReturnDocument
+
+load_dotenv()
+
+MONGO_URI = os.getenv("MONGO_URI", "")
+MONGO_USERNAME = os.getenv("MONGO_USERNAME", "")
+MONGO_PASSWORD = os.getenv("MONGO_PASSWORD", "")
+MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "Schema")
+
+_client = None
+_database = None
 
 
-def _path(filename):
-    return os.path.join(DATA_DIR, filename)
+def _connection_string():
+    """Fill the MONGO_URI placeholders with the Atlas credentials."""
+    if not MONGO_URI:
+        raise RuntimeError("MONGO_URI is not set in your .env file.")
+    return MONGO_URI % (quote_plus(MONGO_USERNAME), quote_plus(MONGO_PASSWORD))
 
 
-def _load(filename):
-    with open(_path(filename), "r", encoding="utf-8") as handle:
-        return json.load(handle)
+def _db():
+    """Create and cache the MongoDB database handle on first use."""
+    global _client, _database
+    if _client is None:
+        _client = MongoClient(
+            _connection_string(),
+            serverSelectionTimeoutMS=8000,
+            # Allow self-signed certificates.
+            tlsAllowInvalidCertificates=True,
+        )
+        _database = _client[MONGO_DB_NAME]
+    return _database
 
 
-def _save(filename, records):
-    with open(_path(filename), "w", encoding="utf-8") as handle:
-        json.dump(records, handle, indent=2)
+def _collection(name):
+    return _db()[name]
 
 
 def now_iso():
@@ -34,41 +54,36 @@ def now_iso():
 # ------------------------------------------------------------------ roles
 
 def list_roles():
-    return _load("roles.json")
+    return list(_collection("roles").find())
 
 
 def get_role(role_id):
-    for role in list_roles():
-        if role["_id"] == role_id:
-            return role
-    return None
+    return _collection("roles").find_one({"_id": role_id})
 
 
 # ------------------------------------------------------------------ users
 
 def list_users():
-    return _load("users.json")
+    return list(_collection("users").find())
 
 
 def get_user(user_id):
-    for user in list_users():
-        if user["_id"] == user_id:
-            return user
-    return None
+    return _collection("users").find_one({"_id": user_id})
 
 
 def find_user_by_username(username):
-    wanted = (username or "").strip().lower()
-    for user in list_users():
-        if user["username"].lower() == wanted:
-            return user
-    return None
+    wanted = (username or "").strip()
+    if not wanted:
+        return None
+    pattern = "^" + re.escape(wanted) + "$"
+    return _collection("users").find_one(
+        {"username": {"$regex": pattern, "$options": "i"}}
+    )
 
 
 def create_user(username, email, full_name, password_hash, role_id, is_active=True):
-    users = list_users()
     user = {
-        "_id": os.urandom(12).hex(),          # same shape as an ObjectId
+        "_id": secrets.token_hex(12),  # 24-character hex string
         "username": username,
         "email": email,
         "full_name": full_name,
@@ -78,22 +93,23 @@ def create_user(username, email, full_name, password_hash, role_id, is_active=Tr
         "created_at": now_iso(),
         "updated_at": now_iso(),
     }
-    users.append(user)
-    _save("users.json", users)
+    _collection("users").insert_one(user)
     return user
 
 
 def update_user(user_id, **changes):
     """Update the allowed fields of one user and return the updated record."""
-    users = list_users()
-    updated = None
     allowed = ("email", "full_name", "role_id", "is_active", "password_hash")
-    for user in users:
-        if user["_id"] == user_id:
-            for field in allowed:
-                if changes.get(field) is not None:
-                    user[field] = changes[field]
-            user["updated_at"] = now_iso()
-            updated = user
-    _save("users.json", users)
-    return updated
+    update = {
+        field: changes[field]
+        for field in allowed
+        if changes.get(field) is not None
+    }
+    if update:
+        update["updated_at"] = now_iso()
+        return _collection("users").find_one_and_update(
+            {"_id": user_id},
+            {"$set": update},
+            return_document=ReturnDocument.AFTER,
+        )
+    return get_user(user_id)
