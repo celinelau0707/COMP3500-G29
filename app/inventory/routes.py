@@ -110,7 +110,7 @@ def delete_item (item_id):
     else:
         flash("Item not found","danger")
     return redirect(url_for("inventory.list_items"))
-@bp.route("/api",method=["GET"])
+@bp.route("/inventory/api",methods=["GET"])
 def inventory_api():
     items=list(inventory.find())
     for item in items:
