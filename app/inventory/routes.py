@@ -3,7 +3,7 @@ import os
 import secrets
 from datetime import datetime, timezone
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 from pymongo import MongoClient
 from dotenv import load_dotenv
 
@@ -110,3 +110,13 @@ def delete_item (item_id):
     else:
         flash("Item not found","danger")
     return redirect(url_for("inventory.list_items"))
+@bp.route("/api",method=["GET"])
+def inventory_api():
+    items=list(inventory.find())
+    for item in items:
+        item["_id"]=str(item["_id"])
+        item["low_stock"]=int (item.get("current_stock",0))<int(item.get("minimum_stock_level",0))
+    return jsonify({
+        "status":"success",
+        "data":items
+    })
