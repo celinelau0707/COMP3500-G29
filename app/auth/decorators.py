@@ -22,7 +22,7 @@ def current_user():
     if user_id is None:
         return None
     user = db.get_user(user_id)
-    if user is None:
+    if user is None or not user.get("is_active", True):
         session.clear()
         return None
     role = db.get_role(user["role_id"])

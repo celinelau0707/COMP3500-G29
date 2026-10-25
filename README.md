@@ -137,7 +137,8 @@ python scripts/seed_data.py
 python app.py
 ```
 
-The app runs at <http://127.0.0.1:5000>.
+The app runs at <http://127.0.0.1:8000>. Windows often reserves port 5000,
+so the default is 8000; set the `PORT` environment variable to change it.
 
 ## Environment Variables
 

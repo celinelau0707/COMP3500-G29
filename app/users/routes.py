@@ -12,10 +12,33 @@ ADMINISTRATOR = "System Administrator"
 MIN_PASSWORD_LENGTH = 8
 
 
+def filter_users(users, roles, query):
+    """Return the accounts matching a search term.
+
+    Matches the username, full name, email address or role name, so the
+    administrator can find an account without knowing its exact username.
+    """
+    needle = (query or "").strip().lower()
+    if not needle:
+        return users
+
+    role_names = {role["_id"]: role.get("role_name", "") for role in roles}
+    return [
+        user for user in users
+        if needle in user.get("username", "").lower()
+        or needle in user.get("full_name", "").lower()
+        or needle in user.get("email", "").lower()
+        or needle in role_names.get(user.get("role_id"), "").lower()
+    ]
+
+
 @bp.route("/")
 @role_required(ADMINISTRATOR)
 def list_users():
-    return render_template("users/list.html", users=db.list_users(), roles=db.list_roles())
+    query = request.args.get("q", "").strip()
+    roles = db.list_roles()
+    users = filter_users(db.list_users(), roles, query)
+    return render_template("users/list.html", users=users, roles=roles, query=query)
 
 
 @bp.route("/new", methods=["GET", "POST"])
