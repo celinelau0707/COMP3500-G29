@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify, render_template, request
+from app.orders.repository import StorageError
 from app.orders.services import (
     ALLOWED_TRANSITIONS,
     ORDER_STATUSES,
@@ -6,7 +7,6 @@ from app.orders.services import (
     get_all_orders,
     get_order,
     get_order_summary,
-    get_status_history,
     update_order,
     update_order_status,
 )
@@ -18,6 +18,12 @@ orders_bp = Blueprint("orders", __name__)
 # The web page. Register it at /orders:
 #     app.register_blueprint(orders_pages_bp, url_prefix="/orders")
 orders_pages_bp = Blueprint("orders_pages", __name__, template_folder="templates")
+
+
+@orders_bp.errorhandler(StorageError)
+def storage_unavailable(error):
+    """The database could not be reached."""
+    return jsonify({"error": str(error) or "Storage unavailable."}), 503
 
 
 # ------------------------------------------------------------------ the page
@@ -65,15 +71,6 @@ def order_detail(order_number):
     return jsonify(order), 200
 
 
-@orders_bp.route("/<order_number>/history", methods=["GET"])
-def order_history(order_number):
-    """Return the status history of one order."""
-    if get_order(order_number) is None:
-        return jsonify({"error": "Order not found."}), 404
-
-    return jsonify(get_status_history(order_number)), 200
-
-
 @orders_bp.route("/", methods=["POST"], strict_slashes=False)
 def add_order():
     """Create an order. Input: customer_name, items[] (order_number optional)."""
@@ -119,7 +116,11 @@ def edit_order(order_number):
 
 @orders_bp.route("/<order_number>/status", methods=["PATCH"])
 def change_order_status(order_number):
-    """Update order status. Input: status, actor, note."""
+    """Update order status. Input: status.
+
+    The agreed interface also lists actor and note. They are accepted but not
+    stored: the order_status_events collection is out of scope for now.
+    """
     if get_order(order_number) is None:
         return jsonify({"error": "Order not found."}), 404
 
@@ -132,12 +133,7 @@ def change_order_status(order_number):
             "allowed_statuses": ORDER_STATUSES,
         }), 400
 
-    success, result = update_order_status(
-        order_number,
-        new_status,
-        actor=data.get("actor", ""),
-        note=data.get("note", ""),
-    )
+    success, result = update_order_status(order_number, new_status)
 
     if not success:
         return jsonify({"error": result}), 400

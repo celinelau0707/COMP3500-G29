@@ -3,8 +3,11 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from app.orders.repository import (
+    DuplicateOrderError,
     InMemoryOrderRepository,
+    get_inventory_lookup,
     get_repository,
+    set_inventory_lookup,
     set_repository,
 )
 
@@ -16,7 +19,7 @@ ORDER_STATUSES = [
     "Complete",
 ]
 
-# ASSUMPTION - confirm with the team (especially delayed-order
+# ASSUMPTION - confirm with the team (especially Venus, whose delayed-order
 # rule depends on this). The project scope lists the four statuses but does
 # not say which moves are allowed. To relax a rule, just edit this table.
 ALLOWED_TRANSITIONS = {
@@ -26,7 +29,7 @@ ALLOWED_TRANSITIONS = {
     "Complete": [],
 }
 
-# Same UTC timestamp format that schema uses (ISO 8601).
+# Same UTC timestamp format that Jasmine's schema uses (ISO 8601).
 ISO_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 DATE_FORMAT = "%Y-%m-%d"
 
@@ -79,10 +82,14 @@ def validate_items(items):
     The items list is optional (project scope: an order links to products
     "where necessary"), so None or [] is fine.
 
-    Each item needs: sku, product_name, quantity, unit_price (Schema v1).
-    inventory_item_id is optional for now: it will be filled in from
-    Adela's inventory module when the two are connected.
-    subtotal (quantity x unit_price) is calculated here.
+    Each item needs a sku and a quantity. The rest depends on the storage:
+
+      * With an inventory lookup (database connected): the SKU must exist in
+        inventory. inventory_item_id and product_name come from inventory,
+        and unit_price too unless the caller gives a different price.
+      * Without one (mock mode): product_name and unit_price must be given.
+
+    subtotal (quantity x unit_price) is always calculated here.
 
     Returns (True, cleaned_items) or (False, error_message).
     """
@@ -91,7 +98,9 @@ def validate_items(items):
     if not isinstance(items, list):
         return False, "items must be a list."
 
+    lookup = get_inventory_lookup()
     cleaned = []
+
     for position, item in enumerate(items, start=1):
         label = f"Item {position}"
 
@@ -99,16 +108,30 @@ def validate_items(items):
             return False, f"{label} must be an object."
 
         sku = _clean_text(item.get("sku"))
-        product_name = _clean_text(item.get("product_name"))
         quantity = item.get("quantity")
-        unit_price = item.get("unit_price")
 
         if not sku:
             return False, f"{label}: sku is required."
-        if not product_name:
-            return False, f"{label}: product_name is required."
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
             return False, f"{label}: quantity must be a positive whole number."
+
+        product_name = _clean_text(item.get("product_name"))
+        unit_price = item.get("unit_price")
+        if unit_price == "":
+            unit_price = None
+        inventory_item_id = _clean_text(item.get("inventory_item_id"))
+
+        if lookup is not None:
+            found = lookup.find_by_sku(sku)
+            if found is None:
+                return False, f"{label}: SKU '{sku}' was not found in inventory."
+            inventory_item_id = found["inventory_item_id"]
+            product_name = found.get("product_name") or product_name
+            if unit_price is None:
+                unit_price = found.get("unit_price")
+
+        if not product_name:
+            return False, f"{label}: product_name is required."
         if (
             isinstance(unit_price, bool)
             or not isinstance(unit_price, (int, float))
@@ -120,7 +143,7 @@ def validate_items(items):
         unit_price = round(float(unit_price), 2)
 
         cleaned.append({
-            "inventory_item_id": _clean_text(item.get("inventory_item_id")),
+            "inventory_item_id": inventory_item_id,
             "sku": sku,
             "product_name": product_name,
             "quantity": quantity,
@@ -145,20 +168,10 @@ def _validate_email(value):
 
 # --------------------------------------------------------------- sample data
 
-def _make_event(order_number, status, actor, note, event_time):
-    """One row of order_status_events (the _id format is from Schema v1)."""
-    return {
-        "_id": f"{order_number}::{status}::{event_time}",
-        "order_number": order_number,
-        "status": status,
-        "event_time": event_time,
-        "actor": actor,
-        "note": note,
-    }
-
-
 def _build_sample_orders():
     """Temporary mock data (same shape as Schema v1)."""
+    set_inventory_lookup(None)   # the sample items carry their own names and prices
+
     def make(number, name, status, due_in_days, age_days, sku, product, qty, price):
         ok, items = validate_items([{
             "sku": sku, "product_name": product,
@@ -189,17 +202,9 @@ def _build_sample_orders():
 
 
 def reset_sample_data():
-    """Use a fresh in-memory repository filled with the mock data."""
-    orders = _build_sample_orders()
-    events = []
-    for order in orders:
-        number = order["order_number"]
-        events.append(_make_event(number, "Pending", "demo_user",
-                                  "Order created", order["created_at"]))
-        if order["status"] != "Pending":
-            events.append(_make_event(number, order["status"], "demo_user",
-                                      "Sample data", order["updated_at"]))
-    set_repository(InMemoryOrderRepository(orders, events))
+    """Use a fresh in-memory repository with the mock data and no inventory lookup."""
+    set_repository(InMemoryOrderRepository(_build_sample_orders()))
+    set_inventory_lookup(None)
 
 
 reset_sample_data()
@@ -219,11 +224,6 @@ def get_all_orders(status=None):
 def get_order(order_number):
     """Find an order using its order number."""
     return get_repository().get_order(order_number)
-
-
-def get_status_history(order_number):
-    """Return the status events of one order, oldest first."""
-    return get_repository().list_events(order_number)
 
 
 def get_order_summary():
@@ -249,10 +249,9 @@ def _next_order_number():
     """Next free number in the Schema v1 format, e.g. ORD-2026-0005."""
     prefix = f"ORD-{datetime.now(timezone.utc).year}-"
     highest = 0
-    for order in get_repository().list_orders():
-        number = order["order_number"]
+    for number in get_repository().list_order_numbers(prefix):
         suffix = number[len(prefix):]
-        if number.startswith(prefix) and suffix.isdigit():
+        if suffix.isdigit():
             highest = max(highest, int(suffix))
     return f"{prefix}{highest + 1:04d}"
 
@@ -296,32 +295,36 @@ def create_order(
     if not ok:
         return False, customer_email
 
-    if not order_number:
-        order_number = _next_order_number()
-
+    generated = not order_number
     now = _now()
 
-    new_order = {
-        "_id": _new_id(),
-        "order_number": order_number,
-        "customer_name": customer_name,
-        "customer_email": customer_email,
-        "status": "Pending",
-        "created_by": created_by,
-        "items": items,
-        "expected_delivery_date": expected_delivery_date,
-        "actual_delivery_date": None,
-        "notes": _clean_text(notes) or None,
-        "created_at": now,
-        "updated_at": now,
-    }
+    # An automatic number can be taken by someone else a moment after we pick
+    # it, so try a few times. A number the user typed is tried once.
+    for _ in range(3 if generated else 1):
+        if generated:
+            order_number = _next_order_number()
 
-    repository = get_repository()
-    saved = repository.insert_order(new_order)
-    repository.add_event(_make_event(order_number, "Pending", created_by,
-                                     "Order created", now))
+        new_order = {
+            "_id": _new_id(),
+            "order_number": order_number,
+            "customer_name": customer_name,
+            "customer_email": customer_email,
+            "status": "Pending",
+            "created_by": created_by,
+            "items": items,
+            "expected_delivery_date": expected_delivery_date,
+            "actual_delivery_date": None,
+            "notes": _clean_text(notes) or None,
+            "created_at": now,
+            "updated_at": now,
+        }
 
-    return True, saved
+        try:
+            return True, get_repository().insert_order(new_order)
+        except DuplicateOrderError:
+            continue
+
+    return False, "This order number already exists."
 
 
 def update_order(
@@ -380,8 +383,8 @@ def update_order(
     return True, get_repository().update_order(order_number, changes)
 
 
-def update_order_status(order_number, new_status, actor="demo_user", note=""):
-    """Update the status of an existing order and log the change."""
+def update_order_status(order_number, new_status):
+    """Update the status of an existing order."""
     order = get_order(order_number)
 
     if order is None:
@@ -403,13 +406,5 @@ def update_order_status(order_number, new_status, actor="demo_user", note=""):
     if new_status == "Complete":
         changes["actual_delivery_date"] = now
 
-    repository = get_repository()
-    updated = repository.update_order(order_number, changes)
-    repository.add_event(_make_event(
-        order_number, new_status,
-        _clean_text(actor) or "demo_user",
-        _clean_text(note) or None,
-        now,
-    ))
+    return True, get_repository().update_order(order_number, changes)
 
-    return True, updated

@@ -254,9 +254,9 @@
     row.dataset.inventoryItemId = item.inventory_item_id || "";
     row.innerHTML =
       `<div class="col-md-2"><input class="form-control form-control-sm i-sku" placeholder="SKU" value="${esc(item.sku)}"></div>` +
-      `<div class="col-md-4"><input class="form-control form-control-sm i-name" placeholder="Product name" value="${esc(item.product_name)}"></div>` +
+      `<div class="col-md-4"><input class="form-control form-control-sm i-name" placeholder="Product name (auto)" value="${esc(item.product_name)}"></div>` +
       `<div class="col-md-2"><input type="number" min="1" step="1" class="form-control form-control-sm i-qty" placeholder="Qty" value="${esc(item.quantity)}"></div>` +
-      `<div class="col-md-3"><input type="number" min="0" step="0.01" class="form-control form-control-sm i-price" placeholder="Unit price" value="${esc(item.unit_price)}"></div>` +
+      `<div class="col-md-3"><input type="number" min="0" step="0.01" class="form-control form-control-sm i-price" placeholder="Unit price (auto)" value="${esc(item.unit_price)}"></div>` +
       `<div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger w-100 remove-item">&times;</button></div>`;
     $("itemRows").appendChild(row);
   }
@@ -319,7 +319,7 @@
   // ---------------------------------------------------------------- details
   async function openDetail(number) {
     const key = encodeURIComponent(number);
-    const [o, h] = await Promise.all([api(key), api(key + "/history")]);
+    const o = await api(key);
     if (!o.ok) {
       showAlert(o.data.error || "Order not found.", "danger");
       return;
@@ -329,11 +329,6 @@
       `<tr><td>${esc(i.sku)}</td><td>${esc(i.product_name)}</td>` +
       `<td class="text-end">${esc(i.quantity)}</td><td class="text-end">${money(i.unit_price)}</td>` +
       `<td class="text-end">${money(i.subtotal)}</td></tr>`).join("");
-    const history = (h.ok ? h.data : []).map((e) =>
-      `<li class="list-group-item d-flex justify-content-between">` +
-      `<span>${badge(e.status)} ${esc(e.note || "")}</span>` +
-      `<span class="text-muted small">${esc(e.event_time.replace("T", " ").replace("Z", " UTC"))} by ${esc(e.actor || "-")}</span></li>`).join("");
-
     $("detailTitle").textContent = order.order_number;
     $("detailBody").innerHTML = `
       <div class="row mb-3">
@@ -350,9 +345,7 @@
         <th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Subtotal</th></tr></thead>
         <tbody>${items}</tbody>
         <tfoot><tr><th colspan="4" class="text-end">Total</th><th class="text-end">${money(orderTotal(order))}</th></tr></tfoot>
-        </table>` : `<p class="text-muted">No items on this order.</p>`}
-      <h3 class="h6 mt-3">Status history</h3>
-      <ul class="list-group">${history || `<li class="list-group-item text-muted">No history.</li>`}</ul>`;
+        </table>` : `<p class="text-muted">No items on this order.</p>`}`;
 
     $("detailEdit").onclick = () => {
       // Wait until this modal has closed before opening the next one.

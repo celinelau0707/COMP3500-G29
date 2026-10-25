@@ -1,3 +1,4 @@
+import copy
 import re
 from datetime import datetime, timezone
 
@@ -5,7 +6,19 @@ import pytest
 from flask import Flask
 
 from app.orders import services
-from app.orders.repository import InMemoryOrderRepository, get_repository, set_repository
+from app.orders.repository import (
+    DuplicateKeyError,
+    DuplicateOrderError,
+    InMemoryInventoryLookup,
+    InMemoryOrderRepository,
+    MongoInventoryLookup,
+    MongoOrderRepository,
+    PyMongoError,
+    StorageError,
+    get_repository,
+    set_inventory_lookup,
+    set_repository,
+)
 from app.orders.routes import orders_bp, orders_pages_bp
 
 ITEM = {"sku": "SKU9", "product_name": "Test product", "quantity": 3, "unit_price": 10}
@@ -14,7 +27,9 @@ YEAR = datetime.now(timezone.utc).year
 
 @pytest.fixture(autouse=True)
 def fresh_data():
-    """Every test starts from the same mock data."""
+    """Every test starts from the same mock data and leaves nothing behind."""
+    services.reset_sample_data()
+    yield
     services.reset_sample_data()
 
 
@@ -176,23 +191,8 @@ def test_status_change_unknown_order():
     assert services.update_order_status("NOPE", "Departed") == (False, "Order not found.")
 
 
-def test_status_history_is_recorded():
-    services.update_order_status("ORD-2026-0001", "Departed", actor="cs_staff", note="Left depot")
-    history = services.get_status_history("ORD-2026-0001")
-    assert [e["status"] for e in history] == ["Pending", "Departed"]
-    assert history[-1]["actor"] == "cs_staff"
-    assert history[-1]["note"] == "Left depot"
-    # _id format from Schema v1: <order_number>::<status>::<event_time>
-    assert history[-1]["_id"] == f"ORD-2026-0001::Departed::{history[-1]['event_time']}"
-
-    # A rejected change must not be logged.
-    services.update_order_status("ORD-2026-0001", "Pending")
-    assert len(services.get_status_history("ORD-2026-0001")) == 2
 
 
-def test_new_order_gets_first_history_event():
-    services.create_order("ORD-T7", "A", "", [ITEM])
-    assert [e["status"] for e in services.get_status_history("ORD-T7")] == ["Pending"]
 
 
 # ------------------------------------------------------ summary and filtering
@@ -283,20 +283,17 @@ def test_api_edit(client):
     assert client.patch("/api/orders/NOPE", json={"customer_name": "x"}).status_code == 404
 
 
-def test_api_status_actor_note_and_history(client):
-    """Interface: PATCH /api/orders/{order_number}/status with status, actor, note."""
+def test_api_status(client):
+    """Interface: PATCH /api/orders/{order_number}/status (actor and note are accepted)."""
     url = "/api/orders/ORD-2026-0001/status"
     ok = client.patch(url, json={"status": "Departed", "actor": "alice", "note": "On the way"})
     assert ok.status_code == 200
+    assert ok.get_json()["status"] == "Departed"
     assert client.patch(url, json={"status": "Bogus"}).status_code == 400
     assert client.patch(url, json={"status": "Pending"}).status_code == 400
     assert client.patch("/api/orders/NOPE/status", json={"status": "Departed"}).status_code == 404
 
-    history = client.get("/api/orders/ORD-2026-0001/history").get_json()
-    assert [e["status"] for e in history] == ["Pending", "Departed"]
-    assert history[-1]["actor"] == "alice"
-    assert history[-1]["note"] == "On the way"
-    assert client.get("/api/orders/NOPE/history").status_code == 404
+    assert client.get("/api/orders/ORD-2026-0001/history").status_code == 404
 
 
 def test_api_summary(client):
@@ -316,3 +313,264 @@ def test_manage_page_renders(client, url):
     assert "Order Management" in html
     assert "Customs On Hold" in html               # statuses are passed to the page
     assert 'const API = "/api/orders/";' in html   # JS calls the JSON API
+
+
+# ====================================================================
+# Database side: Mongo repository, inventory link, error handling.
+# These use a small fake of a PyMongo collection, so they run without
+# MongoDB. They check our own logic (date conversion, numbering, linking);
+# they do not replace one real test against the Atlas database.
+# ====================================================================
+
+class FakeResult:
+    def __init__(self, matched):
+        self.matched_count = matched
+
+
+class FakeCollection:
+    """Just enough of a PyMongo collection for the repository code."""
+
+    def __init__(self, docs=None):
+        self.docs = [copy.deepcopy(d) for d in (docs or [])]
+
+    def _matches(self, doc, query):
+        for key, wanted in query.items():
+            if isinstance(wanted, dict) and "$regex" in wanted:
+                if not re.search(wanted["$regex"], str(doc.get(key, ""))):
+                    return False
+            elif doc.get(key) != wanted:
+                return False
+        return True
+
+    def find(self, query=None, projection=None):
+        return [copy.deepcopy(d) for d in self.docs if self._matches(d, query or {})]
+
+    def find_one(self, query):
+        found = self.find(query)
+        return found[0] if found else None
+
+    def insert_one(self, doc):
+        if any(d["order_number"] == doc.get("order_number") for d in self.docs):
+            raise DuplicateKeyError("duplicate order_number")
+        self.docs.append(copy.deepcopy(doc))
+
+    def update_one(self, query, update):
+        for doc in self.docs:
+            if self._matches(doc, query):
+                doc.update(copy.deepcopy(update["$set"]))
+                return FakeResult(1)
+        return FakeResult(0)
+
+
+class BrokenCollection:
+    def find(self, *args, **kwargs):
+        raise PyMongoError("network down")
+
+    find_one = insert_one = update_one = find
+
+
+def seed_like_doc(number, status="Pending"):
+    """A document shaped like the ones Jasmine's Schema.R seed script inserts."""
+    when = datetime(2026, 10, 8, 12, 30, 0)          # PyMongo returns naive UTC
+    return {
+        "_id": "65f1a2b3c4d5e6f7a8b9c0d3", "order_number": number,
+        "customer_name": "Customer 1", "customer_email": "cust1@example.com",
+        "status": status, "created_by": "65f1a2b3c4d5e6f7a8b9c0d2",
+        "items": [{"inventory_item_id": "65f1a2b3c4d5e6f7a8b9c0d1", "sku": "SKU001",
+                   "product_name": "Laptop - SKU001", "quantity": 2,
+                   "unit_price": 5000.0, "subtotal": 10000.0}],
+        "expected_delivery_date": when, "actual_delivery_date": None, "notes": "",
+        "created_at": when, "updated_at": when,
+    }
+
+
+def use_mongo(docs=None):
+    collection = FakeCollection(docs)
+    set_repository(MongoOrderRepository(collection))
+    return collection
+
+
+# --------------------------------------------------------- order repository
+
+def test_dates_are_stored_as_datetimes_and_returned_as_iso_strings():
+    collection = use_mongo()
+    ok, order = services.create_order("", "Alice", "2026-11-01", [ITEM])
+    assert ok
+    stored = collection.docs[0]
+    for field in ("created_at", "updated_at", "expected_delivery_date"):
+        assert isinstance(stored[field], datetime)       # BSON Date in the database
+    assert stored["actual_delivery_date"] is None
+    assert services.get_order(order["order_number"])["expected_delivery_date"] == "2026-11-01T00:00:00Z"
+
+
+def test_reads_documents_like_the_seed_script():
+    use_mongo([seed_like_doc(f"ORD-{YEAR}-0001"), seed_like_doc(f"ORD-{YEAR}-0002", "Departed")])
+    order = services.get_order(f"ORD-{YEAR}-0001")
+    assert order["created_at"] == "2026-10-08T12:30:00Z"
+    assert order["expected_delivery_date"] == "2026-10-08T12:30:00Z"
+    assert order["actual_delivery_date"] is None
+    assert len(services.get_all_orders()) == 2
+    assert [o["order_number"] for o in services.get_all_orders("Departed")] == [f"ORD-{YEAR}-0002"]
+
+
+def test_summary_works_on_database_data():
+    use_mongo([seed_like_doc(f"ORD-{YEAR}-0001"), seed_like_doc(f"ORD-{YEAR}-0002", "Complete")])
+    summary = services.get_order_summary()
+    assert summary["total_orders"] == 2
+    assert summary["total_active_orders"] == 1
+    assert summary["orders_by_status"]["Complete"] == 1
+
+
+def test_update_and_status_change_are_saved():
+    collection = use_mongo([seed_like_doc(f"ORD-{YEAR}-0001")])
+    number = f"ORD-{YEAR}-0001"
+    ok, order = services.update_order(number, customer_name="Renamed", expected_delivery_date="2026-12-24")
+    assert ok and order["customer_name"] == "Renamed"
+    assert order["expected_delivery_date"] == "2026-12-24T00:00:00Z"
+
+    assert services.update_order_status(number, "Departed")[0]
+    ok, order = services.update_order_status(number, "Complete")
+    assert ok and order["status"] == "Complete"
+    assert collection.docs[0]["status"] == "Complete"
+    assert isinstance(collection.docs[0]["actual_delivery_date"], datetime)
+
+
+def test_unknown_order_in_database():
+    use_mongo()
+    assert services.get_order("NOPE") is None
+    assert services.update_order("NOPE", customer_name="x") == (False, "Order not found.")
+
+
+def test_duplicate_order_number():
+    use_mongo()
+    assert services.create_order("ORD-X1", "A", "", [ITEM])[0]
+    assert services.create_order("ORD-X1", "B", "", [ITEM]) == (False, "This order number already exists.")
+    with pytest.raises(DuplicateOrderError):                  # the database-level check
+        MongoOrderRepository(FakeCollection([seed_like_doc("ORD-X2")])).insert_order(
+            {**seed_like_doc("ORD-X2"), "created_at": "2026-10-08T12:30:00Z"})
+
+
+def test_automatic_number_continues_after_existing_orders():
+    use_mongo([seed_like_doc(f"ORD-{YEAR}-0001"), seed_like_doc(f"ORD-{YEAR}-0007"),
+               seed_like_doc("ORD-1999-0042")])
+    ok, order = services.create_order("", "A", "", [ITEM])
+    assert ok and order["order_number"] == f"ORD-{YEAR}-0008"
+
+
+def test_automatic_number_retries_when_someone_took_it():
+    inner = InMemoryOrderRepository()
+
+    class RacingRepository(InMemoryOrderRepository):
+        raced = False
+
+        def insert_order(self, order):
+            if not self.raced:
+                self.raced = True
+                inner.insert_order({**order, "_id": "c" * 24, "customer_name": "Competitor"})
+                raise DuplicateOrderError(order["order_number"])
+            return inner.insert_order(order)
+
+        list_order_numbers = lambda self, prefix: inner.list_order_numbers(prefix)
+
+    set_repository(RacingRepository())
+    ok, order = services.create_order("", "Me", "", [ITEM])
+    assert ok
+    assert order["order_number"] == f"ORD-{YEAR}-0002"
+
+
+# -------------------------------------------------------- database failures
+
+def test_database_error_becomes_storage_error():
+    set_repository(MongoOrderRepository(BrokenCollection()))
+    with pytest.raises(StorageError):
+        services.get_all_orders()
+
+
+def test_api_answers_503_when_database_is_down():
+    set_repository(MongoOrderRepository(BrokenCollection()))
+    app = Flask(__name__)
+    app.register_blueprint(orders_bp, url_prefix="/api/orders")
+    client = app.test_client()
+    assert client.get("/api/orders").status_code == 503
+    assert "error" in client.get("/api/orders/summary").get_json()
+    assert client.post("/api/orders", json={"customer_name": "A"}).status_code == 503
+
+
+# --------------------------------------------------------- inventory link
+
+CATALOGUE = [
+    {"inventory_item_id": "65f1a2b3c4d5e6f7a8b9c0d1", "sku": "SKU001",
+     "product_name": "Laptop - SKU001", "unit_price": 5000.0, "current_stock": 100},
+    {"inventory_item_id": "65f1a2b3c4d5e6f7a8b9c0d9", "sku": "SKU002",
+     "product_name": "Phone - SKU002", "unit_price": None, "current_stock": 5},
+]
+
+
+def test_items_are_filled_in_from_inventory():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    ok, order = services.create_order("ORD-L1", "A", "", [{"sku": "SKU001", "quantity": 2}])
+    assert ok
+    item = order["items"][0]
+    assert item["inventory_item_id"] == "65f1a2b3c4d5e6f7a8b9c0d1"
+    assert item["product_name"] == "Laptop - SKU001"
+    assert item["unit_price"] == 5000.0
+    assert item["subtotal"] == 10000.0
+
+
+def test_blank_name_and_price_from_the_web_form_are_filled_in():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    ok, order = services.create_order("ORD-L2", "A", "", [
+        {"sku": " SKU001 ", "product_name": "", "quantity": 1, "unit_price": ""}])
+    assert ok and order["items"][0]["unit_price"] == 5000.0
+
+
+def test_caller_price_overrides_inventory_price():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    ok, order = services.create_order("ORD-L3", "A", "", [
+        {"sku": "SKU001", "quantity": 2, "unit_price": 4500}])
+    assert ok and order["items"][0]["subtotal"] == 9000.0
+
+
+def test_unknown_sku_is_rejected():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    ok, message = services.create_order("ORD-L4", "A", "", [{"sku": "NOPE", "quantity": 1}])
+    assert not ok and "not found in inventory" in message
+    assert services.get_order("ORD-L4") is None
+
+
+def test_inventory_item_without_price_needs_a_price():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    assert services.create_order("ORD-L5", "A", "", [{"sku": "SKU002", "quantity": 1}])[0] is False
+    assert services.create_order("ORD-L5", "A", "", [{"sku": "SKU002", "quantity": 1, "unit_price": 99}])[0]
+
+
+def test_quantity_is_still_checked_with_inventory():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    assert services.create_order("ORD-L6", "A", "", [{"sku": "SKU001", "quantity": 0}])[0] is False
+
+
+def test_update_order_items_use_inventory_too():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    ok, order = services.update_order("ORD-2026-0001", items=[{"sku": "SKU001", "quantity": 1}])
+    assert ok and order["items"][0]["product_name"] == "Laptop - SKU001"
+
+
+def test_mongo_inventory_lookup():
+    collection = FakeCollection()
+    collection.docs = [
+        {"_id": "65f1a2b3c4d5e6f7a8b9c0d1", "sku": "SKU001", "product_name": "Laptop - SKU001",
+         "unit_price": 5000.0, "current_stock": 100, "location": "WH-A"},
+    ]
+    lookup = MongoInventoryLookup(collection)
+    found = lookup.find_by_sku("SKU001")
+    assert found["inventory_item_id"] == "65f1a2b3c4d5e6f7a8b9c0d1"
+    assert found["unit_price"] == 5000.0 and found["current_stock"] == 100
+    assert lookup.find_by_sku("NOPE") is None
+    with pytest.raises(StorageError):
+        MongoInventoryLookup(BrokenCollection()).find_by_sku("SKU001")
+
+
+def test_reset_sample_data_switches_inventory_link_off():
+    set_inventory_lookup(InMemoryInventoryLookup(CATALOGUE))
+    services.reset_sample_data()
+    assert services.create_order("ORD-L7", "A", "", [{"sku": "SKU001", "quantity": 1}])[0] is False
