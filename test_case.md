@@ -1,30 +1,30 @@
 # Login_and_user_managment
 
-- **L_01** — Open the login page; verify the username and password fields and the login button are displayed.
-- **L_02** — Submit valid credentials for an active account; verify login succeeds and redirects to the home page.
-- **L_03** — Submit an incorrect password; verify login is rejected with a generic invalid-credentials message.
-- **L_04** — Submit a username that does not exist; verify login is rejected with the same generic invalid-credentials message.
-- **L_05** — Submit valid credentials for a disabled account; verify login is rejected.
-- **L_06** — Submit a username with leading or trailing spaces; verify it is trimmed and the matching account can log in.
-- **L_07** — Submit a username with different letter casing; verify username lookup is case-insensitive.
-- **L_08** — Log in, then visit a page requiring authentication; verify the signed-in user can access it.
-- **L_09** — Visit the home page without logging in; verify the request redirects to the login page.
-- **L_10** — Log in and log out; verify the session is cleared, a confirmation message appears, and protected pages require login again.
-- **L_11** — While logged out, open the user-management page; verify access is redirected to login.
-- **L_12** — Log in as a non-administrator and open user-management pages; verify each request is denied with HTTP 403.
-- **L_13** — Log in as an administrator; verify the user list shows account names, emails, roles, statuses, and management actions.
-- **L_14** — As an administrator, open the new-account form; verify all required fields and available roles are shown.
-- **L_15** — Create an account with valid details and a password of at least 8 characters; verify it appears in the list and can log in with that password.
-- **L_16** — Attempt to create an account with one or more required fields missing; verify creation is rejected and no account is added.
-- **L_17** — Attempt to create an account with a password shorter than 8 characters; verify creation is rejected with the minimum-length message.
-- **L_18** — Attempt to create an account using an existing username, including different letter casing; verify the duplicate is rejected.
-- **L_19** — Inspect a newly created account in the data store; verify its password is stored as a hash, not as plaintext.
-- **L_20** — Edit a user's full name, email, and role; verify the changes appear in the user list and the selected role is applied.
-- **L_21** — Deactivate an account through the edit form; verify its status shows Disabled and it can no longer log in.
-- **L_22** — Reactivate a disabled account; verify its status shows Active and valid credentials work again.
-- **L_23** — Open edit and password-reset pages using a nonexistent user ID; verify each returns HTTP 404.
-- **L_24** — Submit a password reset shorter than 8 characters; verify it is rejected and the existing password still works.
-- **L_25** — Submit a password reset where the confirmation does not match; verify it is rejected and the existing password still works.
-- **L_26** — Submit a valid password reset with matching values; verify the new password works and the previous password no longer works.
-- **L_27** — On the password-reset form, use Generate one for me; verify a password is populated in both password fields and shown in the temporary generated-password box.
-- **L_28** — Submit an invalid role ID in a crafted account-creation or edit request; verify the request is rejected and no invalid role is saved.
+- [ ] **L_01** — Open the login page; verify the username and password fields and the login button are displayed.
+- [ ] **L_02** — Submit valid credentials for an active account; verify login succeeds and redirects to the home page.
+- [ ] **L_03** — Submit an incorrect password; verify login is rejected with a generic invalid-credentials message.
+- [ ] **L_04** — Submit a username that does not exist; verify login is rejected with the same generic invalid-credentials message.
+- [ ] **L_05** — Submit valid credentials for a disabled account; verify login is rejected.
+- [ ] **L_06** — Submit a username with leading or trailing spaces; verify it is trimmed and the matching account can log in.
+- [ ] **L_07** — Submit a username with different letter casing; verify username lookup is case-insensitive.
+- [ ] **L_08** — Log in, then visit a page requiring authentication; verify the signed-in user can access it.
+- [ ] **L_09** — Visit the home page without logging in; verify the request redirects to the login page.
+- [ ] **L_10** — Log in and log out; verify the session is cleared, a confirmation message appears, and protected pages require login again.
+- [ ] **L_11** — While logged out, open the user-management page; verify access is redirected to login.
+- [ ] **L_12** — Log in as a non-administrator and open user-management pages; verify each request is denied with HTTP 403.
+- [ ] **L_13** — Log in as an administrator; verify the user list shows account names, emails, roles, statuses, and management actions.
+- [ ] **L_14** — As an administrator, open the new-account form; verify all required fields and available roles are shown.
+- [ ] **L_15** — Create an account with valid details and a password of at least 8 characters; verify it appears in the list and can log in with that password.
+- [ ] **L_16** — Attempt to create an account with one or more required fields missing; verify creation is rejected and no account is added.
+- [ ] **L_17** — Attempt to create an account with a password shorter than 8 characters; verify creation is rejected with the minimum-length message.
+- [ ] **L_18** — Attempt to create an account using an existing username, including different letter casing; verify the duplicate is rejected.
+- [ ] **L_19** — Inspect a newly created account in the data store; verify its password is stored as a hash, not as plaintext.
+- [ ] **L_20** — Edit a user's full name, email, and role; verify the changes appear in the user list and the selected role is applied.
+- [ ] **L_21** — Deactivate an account through the edit form; verify its status shows Disabled and it can no longer log in.
+- [ ] **L_22** — Reactivate a disabled account; verify its status shows Active and valid credentials work again.
+- [ ] **L_23** — Open edit and password-reset pages using a nonexistent user ID; verify each returns HTTP 404.
+- [ ] **L_24** — Submit a password reset shorter than 8 characters; verify it is rejected and the existing password still works.
+- [ ] **L_25** — Submit a password reset where the confirmation does not match; verify it is rejected and the existing password still works.
+- [ ] **L_26** — Submit a valid password reset with matching values; verify the new password works and the previous password no longer works.
+- [ ] **L_27** — On the password-reset form, use Generate one for me; verify a password is populated in both password fields and shown in the temporary generated-password box.
+- [ ] **L_28** — Submit an invalid role ID in a crafted account-creation or edit request; verify the request is rejected and no invalid role is saved.
