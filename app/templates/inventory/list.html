@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+<h2 class="h4">Inventory</h2>
+<!-- Add item button and search/filter form-->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <a href="{{ url_for('inventory.add_item') }}" class="btn btn-primary">Add Item</a>
+
+  <!-- Search and filter form -->
+  <form method="GET" action="{{url_for('inventory.list_items')}}" class="d-flex gap-2 align-items-center">
+
+    <!-- Stock status filter dropdown -->
+    <select name="status" class="form-select" onchange="this.form.submit()">
+      <option value="all" {%if status_filter=='all' %}selected{%endif%}>All Items</option>
+      <option value="low_stock" {%if status_filter=='low_stock' %}selected{%endif%}>Low Stock Only</option>
+      <option value="out_of_stock" {%if status_filter=='out_of_stock' %}selected{%endif%}>Out of Stock Only</option>
+    </select>
+
+    <!-- SKU search input -->
+    <input type="text" name="q" class="form-control" placeholder="Search SKU..." value="{{search_query}}">
+
+    <button type="submit" class="btn btn-outline-secondary">Search</button>
+
+    <!-- Reset button to clear search and filters -->
+    {%if search_query or status_filter != 'all'%}
+    <a href="{{url_for('inventory.list_items')}}" class="btn btn-link text-nowrap">Reset</a>
+    {%endif%}
+  </form>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<table class=" table table-bordered">
+  <thead>
+    <tr>
+      <th>SKU</th>
+      <th>Product</th>
+      <th>Current stock</th>
+      <th>Minimum stock level</th>
+      <th>Location</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <!--mark when storage is lower than minimum_stock_level or out of stock-->
+    <tr class="{% if item.is_out_of_stock or item.low_stock %}table-danger{% endif %}">
+      <td>{{ item.sku }}</td>
+      <td>{{ item.product_name }}</td>
+      <td>{{ item.current_stock }}</td>
+      <td>{{ item.minimum_stock_level }}</td>
+      <td>{{ item.location }}</td>
+      <td><a href="{{ url_for('inventory.update_item', item_id=item._id) }}" class="btn btn-sm btn-warning">Update</a>
+        <form action="{{ url_for('inventory.delete_item', item_id=item._id) }}" method="POST" style="display:inline;">
+          <button type="submit" class="btn btn-sm btn-danger"
+            onclick="return confirm('Are you sure you want to delete this item?');">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+
+    <!-- Fallback msg if no items match the search/filter -->
+    <tr>
+      <td colspan="6" class="text-center text-muted">No inventory items found.</td>
+    </tr>
+    {%endfor%}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,49 @@
+<!-- Sidebar -->
+<aside class="sidebar">
+    <div class="brand">
+        <div class="brand-icon">
+            <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+        <div class="brand-text">
+            <h2>DE-BUGGERS</h2>
+            <p>Logistics Management</p>
+        </div>
+    </div>
+
+    <p class="nav-heading">MAIN MENU</p>
+
+    <nav class="sidebar-nav">
+        <a href="{{url_for('dashboard')}}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-gauge-high"></i>
+            <span>Dashboard</span>
+        </a>
+
+        <a href="http://127.0.0.1:5000/orders/" class="nav-link {%if active_page == 'orders'%}active{% endif %}">
+            <i class="fa-solid fa-truck-fast"></i>
+            <span>Orders</span>
+        </a>
+
+        <a href="{{url_for('inventory.list_items')}}" class="nav-link {%if active_page == 'inventory'%}active{% endif %}">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            <span>Inventory</span>
+        </a>
+
+        <a href="{{url_for('exceptions_page')}}" class="nav-link {%if active_page == 'exceptions'%}active{% endif %}">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Exceptions</span>
+        </a>
+
+        <a href="#" class="nav-link">
+            <i class="fa-solid fa-users-gear"></i>
+            <span>User Management</span>
+        </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <div class="system-status">
+            <span class="status-dot"></span>
+            <span>System Online</span>
+        </div>
+        <p>Logistics Management System</p>
+    </div>
+</aside>

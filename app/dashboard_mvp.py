@@ -1,7 +1,10 @@
-from pathlib import Path
+import os
+from dotenv import load_dotenv
 from pymongo import MongoClient
 
-MONGO_URI = "mongodb+srv://Kuro:abc12345678@cluster0.n5hfjhx.mongodb.net/admin?retryWrites=true&w=majority"
+load_dotenv()
+
+MONGO_URI = os.getenv("MONGO_URI")
 client = MongoClient(MONGO_URI)
 db = client["Schema"]
 
@@ -29,7 +32,7 @@ def get_dashboard_data():
 
     low_stock_items = sum(
         1 for item in inventory
-        if item.get("current_stock",0) <= item.get("minimum_stock_level", 0)
+        if 0 < item.get("current_stock",0) <= item.get("minimum_stock_level", 0)
     )
 
     open_exceptions = sum(
@@ -92,7 +95,7 @@ def get_dashboard_data():
     inventory_summary = {
         "total_items": len(inventory),
         "total_stock": sum(item.get("current_stock",0) for item in inventory),
-        "low_stock": sum(1 for item in inventory if item.get("current_stock",0) <= item.get("minimum_stock_level",0)),
+        "low_stock": sum(1 for item in inventory if 0 < item.get("current_stock",0) <= item.get("minimum_stock_level",0)),
         "out_of_stock": sum(1 for item in inventory if item.get("current_stock",0) == 0)
     }
 
