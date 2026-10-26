@@ -43,6 +43,12 @@ def list_items():
     raw_items = list(inventory.find())
     filtered_items = []
 
+    total_items = len(raw_items)
+    total_stock=0
+    low_stock_count=0
+    out_of_stock_count=0
+
+
     for item in raw_items:
         stock = int(item.get("current_stock",0))
         min_stock = int(item.get("minimum_stock_level",0))
@@ -50,6 +56,12 @@ def list_items():
         # Determine stock condition flags
         item["is_out_of_stock"] = (stock == 0)
         item["is_low_stock"] = (0 < stock <= min_stock)
+
+        total_stock += stock
+        if item ["is_out_of_stock"]:
+            out_of_stock_count +=1
+        elif item ["is_low_stock"]:
+            low_stock_count+=1
 
         # Apply SKU search filter
         if search_query and search_query.lower() not in item.get("sku", "").lower():
@@ -67,7 +79,12 @@ def list_items():
                            items=filtered_items,
                            search_query=search_query,
                            status_filter=status_filter, 
-                           active_page='inventory') # for sidebar highlight 
+                           active_page='inventory',
+                           total_items=total_items,
+                           total_stock=total_stock,
+                           low_stock_count=low_stock_count,
+                           out_of_stock_count=out_of_stock_count) 
+                            
 
 
 @bp.route("/inventory/add", methods=["GET", "POST"])
