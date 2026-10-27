@@ -1,664 +1,407 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends "base.html" %}
+{% block title %}Exception Desk{% endblock %}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exception Desk</title>
+{% block content %}
+<style>
+    .exception-page { max-width: 1400px; margin: auto; }
+    .exception-header {
+        background: #19284b;
+        color: white;
+        padding: 24px 4%;
+        border-radius: 12px;
+        margin-bottom: 20px;
+    }
+    .exception-header h1 { margin: 0 0 8px; font-size: 22px; }
+    .exception-header p { margin: 0; color: #d5def8; }
 
-    {%extends "base.html"%}
-    {%block content%}
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+    #connectionStatus { color: #657089; font-size: 13px; }
+    .exception-page .small { color: #657089; font-size: 12px; }
 
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f3f5fa;
-            color: #202b40;
-        }
+    #toast {
+        display: none;
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        max-width: 90%;
+        padding: 13px 17px;
+        background: #19284b;
+        color: white;
+        border-radius: 9px;
+        z-index: 1050;
+    }
+    #toast.error { background: #a61b12; }
 
-        header {
-            background: #19284b;
-            color: white;
-            padding: 24px 4%;
-        }
-
-        header h1 {
-            margin: 0 0 8px;
-        }
-
-        header p {
-            margin: 0;
-            color: #d5def8;
-        }
-
-        main {
-            max-width: 1400px;
-            margin: auto;
-            padding: 24px 3%;
-        }
-
-        .toolbar,
-        .panel-heading,
-        .filters {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .toolbar {
-            margin-bottom: 20px;
-        }
-
-        button,
-        select,
-        input {
-            font: inherit;
-        }
-
-        button {
-            border: 0;
-            border-radius: 7px;
-            padding: 10px 14px;
-            background: #3157c8;
-            color: white;
-            cursor: pointer;
-        }
-
-        button.secondary {
-            background: #e5ebfc;
-            color: #25449d;
-        }
-
-        button:disabled {
-            opacity: .6;
-        }
-
-        #connectionStatus {
-            color: #657089;
-            font-size: 13px;
-        }
-
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(130px, 1fr));
-            gap: 12px;
-            margin-bottom: 20px;
-        }
-
-        .card,
-        .panel {
-            background: white;
-            border: 1px solid #e1e6ef;
-            border-radius: 12px;
-            padding: 17px;
-            margin-bottom: 18px;
-        }
-
-        .card .label {
-            color: #657089;
-            font-size: 13px;
-        }
-
-        .card .value {
-            font-size: 28px;
-            font-weight: bold;
-            margin-top: 8px;
-        }
-
-        h2 {
-            font-size: 18px;
-            margin: 0 0 14px;
-        }
-
-        select,
-        input {
-            border: 1px solid #cbd3e0;
-            border-radius: 7px;
-            padding: 8px;
-            background: white;
-        }
-
-        .table-wrap {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            min-width: 720px;
-            border-collapse: collapse;
-            font-size: 13px;
-        }
-
-        th,
-        td {
-            text-align: left;
-            padding: 11px;
-            border-bottom: 1px solid #e5e9f0;
-            vertical-align: top;
-        }
-
-        th {
-            background: #f8f9fc;
-            color: #59657b;
-            white-space: nowrap;
-        }
-
-        .pill {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 20px;
-            font-size: 11px;
-            font-weight: bold;
-            background: #edf0f6;
-        }
-
-        .Critical {
-            background: #ffe3e0;
-            color: #a61b12;
-        }
-
-        .High {
-            background: #fff0d0;
-            color: #885700;
-        }
-
-        .Medium {
-            background: #e6efff;
-            color: #244ba5;
-        }
-
-        .Low {
-            background: #e1f5e9;
-            color: #146c43;
-        }
-
-        .Open {
-            background: #fff0d0;
-            color: #885700;
-        }
-
-        .Resolved,
-        .Closed {
-            background: #e1f5e9;
-            color: #146c43;
-        }
-
-        .bar-row {
-            display: grid;
-            grid-template-columns: 150px 1fr 35px;
-            gap: 10px;
-            align-items: center;
-            margin: 12px 0;
-            font-size: 13px;
-        }
-
-        .bar-background {
-            background: #edf0f6;
-            height: 13px;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .bar {
-            background: #496bd0;
-            height: 100%;
-        }
-
-        .empty {
-            padding: 20px;
-            text-align: center;
-            color: #657089;
-        }
-
-        .small {
-            color: #657089;
-            font-size: 12px;
-        }
-
-        #toast {
-            display: none;
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            max-width: 90%;
-            padding: 13px 17px;
-            background: #19284b;
-            color: white;
-            border-radius: 9px;
-        }
-
-        /*!!! for exception container part (new added) !!!*/
-        .exception-container * {
-            box-sizing: border-box;
-        }
-
-        .exception-container .toolbar,
-        .exception-container .panel-heading,
-        .exception-container .filters {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .exception-container .toolbar {
-            margin-bottom: 20px;
-        }
-
+    /* Exception desk content, scoped so it does not restyle the app shell. */
+    .exception-container * { box-sizing: border-box; }
+    .exception-container .toolbar,
+    .exception-container .panel-heading,
+    .exception-container .filters {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .exception-container .toolbar { margin-bottom: 20px; }
+    .exception-container button {
+        border: 0;
+        border-radius: 7px;
+        padding: 10px 14px;
+        background: #3157c8;
+        color: white;
+        cursor: pointer;
+        font: inherit;
+    }
+    .exception-container button.secondary { background: #e5ebfc; color: #25449d; }
+    .exception-container button:disabled { opacity: .6; }
+    .exception-container .cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(130px, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+    .exception-container .card,
+    .exception-container .panel {
+        background: white;
+        border: 1px solid #e1e6ef;
+        border-radius: 12px;
+        padding: 17px;
+        margin-bottom: 18px;
+    }
+    .exception-container .card .label { color: #657089; font-size: 13px; }
+    .exception-container .card .value {
+        font-size: 28px;
+        font-weight: bold;
+        margin-top: 8px;
+    }
+    .exception-container h2 { font-size: 18px; margin: 0 0 14px; }
+    .exception-container select,
+    .exception-container input {
+        border: 1px solid #cbd3e0;
+        border-radius: 7px;
+        padding: 8px;
+        background: white;
+        font: inherit;
+    }
+    .exception-container .table-wrap { overflow-x: auto; }
+    .exception-container table {
+        width: 100%;
+        min-width: 720px;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+    .exception-container th,
+    .exception-container td {
+        text-align: left;
+        padding: 11px;
+        border-bottom: 1px solid #e5e9f0;
+        vertical-align: top;
+    }
+    .exception-container th {
+        background: #f8f9fc;
+        color: #59657b;
+        white-space: nowrap;
+    }
+    .exception-container .pill {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: bold;
+        background: #edf0f6;
+    }
+    .exception-container .Critical { background: #ffe3e0; color: #a61b12; }
+    .exception-container .High { background: #fff0d0; color: #885700; }
+    .exception-container .Medium { background: #e6efff; color: #244ba5; }
+    .exception-container .Low { background: #e1f5e9; color: #146c43; }
+    .exception-container .Open { background: #fff0d0; color: #885700; }
+    .exception-container .Resolved,
+    .exception-container .Closed { background: #e1f5e9; color: #146c43; }
+    .exception-container .bar-row {
+        display: grid;
+        grid-template-columns: 150px 1fr 35px;
+        gap: 10px;
+        align-items: center;
+        margin: 12px 0;
+        font-size: 13px;
+    }
+    .exception-container .bar-background {
+        background: #edf0f6;
+        height: 13px;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    .exception-container .bar { background: #496bd0; height: 100%; }
+    .exception-container .empty {
+        padding: 20px;
+        text-align: center;
+        color: #657089;
+    }
+    @media (max-width: 950px) {
         .exception-container .cards {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(130px, 1fr));
-            gap: 12px;
-            margin-bottom: 20px;
+            grid-template-columns: repeat(2, minmax(120px, 1fr));
         }
+    }
+</style>
 
-        .exception-container .card,
-        .exception-container .panel {
-            background: white;
-            border: 1px solid #e1e6ef;
-            border-radius: 12px;
-            padding: 17px;
-            margin-bottom: 18px;
-        }
-
-        .exception-container .card .label {
-            color: #657089;
-            font-size: 13px;
-        }
-
-        .exception-container .card .value {
-            font-size: 28px;
-            font-weight: bold;
-            margin-top: 8px;
-        }
-
-        .exception-container h2 {
-            font-size: 18px;
-            margin: 0 0 14px;
-        }
-
-        .exception-container select,
-        .exception-container input {
-            border: 1px solid #cbd3e0;
-            border-radius: 7px;
-            padding: 8px;
-            background: white;
-            font: inherit;
-        }
-
-        .exception-container .table-wrap {
-            overflow-x: auto;
-        }
-
-        .exception-container table {
-            width: 100%;
-            min-width: 720px;
-            border-collapse: collapse;
-            font-size: 13px;
-        }
-
-        .exception-container th,
-        .exception-container td {
-            text-align: left;
-            padding: 11px;
-            border-bottom: 1px solid #e5e9f0;
-            vertical-align: top;
-        }
-
-        .exception-container th {
-            background: #f8f9fc;
-            color: #59657b;
-            white-space: nowrap;
-        }
-
-        .exception-container .pill {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 20px;
-            font-size: 11px;
-            font-weight: bold;
-            background: #edf0f6;
-        }
-
-        .exception-container .Critical {
-            background: #ffe3e0;
-            color: #a61b12;
-        }
-
-        .exception-container .High {
-            background: #fff0d0;
-            color: #885700;
-        }
-
-        .exception-container .Medium {
-            background: #e6efff;
-            color: #244ba5;
-        }
-
-        .exception-container .Low {
-            background: #e1f5e9;
-            color: #146c43;
-        }
-
-        .exception-container .Open {
-            background: #fff0d0;
-            color: #885700;
-        }
-
-        .exception-container .Resolved,
-        .exception-container .Closed {
-            background: #e1f5e9;
-            color: #146c43;
-        }
-
-        .exception-container .bar-row {
-            display: grid;
-            grid-template-columns: 150px 1fr 35px;
-            gap: 10px;
-            align-items: center;
-            margin: 12px 0;
-            font-size: 13px;
-        }
-
-        .exception-container .bar-background {
-            background: #edf0f6;
-            height: 13px;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .exception-container .bar {
-            background: #496bd0;
-            height: 100%;
-        }
-
-        .exception-container .empty {
-            padding: 20px;
-            text-align: center;
-            color: #657089;
-        }
-
-        .exception-container .small {
-            color: #657089;
-            font-size: 12px;
-        }
-
-        #toast {
-            display: none;
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            max-width: 90%;
-            padding: 13px 17px;
-            background: #19284b;
-            color: white;
-            border-radius: 9px;
-            z-index: 1050;
-        }
-
-        #toast.error {
-            background: #a61b12;
-        }
-
-        @media (max-width: 950px) {
-            .exception-container .cards {
-                grid-template-columns: repeat(2, minmax(120px, 1fr));
-            }
-        }
-    </style>
-</head>
-
-<body>
-    <header>
+<div class="exception-page">
+    <div class="exception-header">
         <h1>Exception Desk</h1>
         <p>Order monitoring and exception management</p>
-    </header>
+    </div>
 
-    <main>
-        <div class="exception-container">
+    <div class="exception-container">
 
-            <div class="toolbar">
-                <div>
-                    <button id="refreshBtn" onclick="loadAll()">Refresh dashboard</button>
-                    <button id="detectBtn" class="secondary" onclick="runDetection()">
-                        Detect exceptions
-                    </button>
-                </div>
-                <span id="connectionStatus">Connecting to MongoDB...</span>
+        <div class="toolbar">
+            <div>
+                <button id="refreshBtn" onclick="loadAll()">Refresh dashboard</button>
+                <button id="detectBtn" class="secondary" onclick="runDetection()">
+                    Detect exceptions
+                </button>
             </div>
-
-            <section class="cards">
-                <div class="card">
-                    <div class="label">Total orders</div>
-                    <div class="value" id="totalOrders">—</div>
-                </div>
-                <div class="card">
-                    <div class="label">Active exceptions</div>
-                    <div class="value" id="activeExceptions">—</div>
-                </div>
-                <div class="card">
-                    <div class="label">Delayed-order exceptions</div>
-                    <div class="value" id="delayedOrders">—</div>
-                </div>
-            </section>
-
-            <section class="panel">
-                <h2>Exceptions by type</h2>
-                <div id="typeChart">
-                    <div class="empty">Loading...</div>
-                </div>
-            </section>
-
-            <section class="panel">
-                <div class="panel-heading">
-                    <h2>Exception register</h2>
-                    <div class="filters">
-                        <select id="exceptionScope" onchange="renderExceptions()">
-                            <option value="active">Active exceptions</option>
-                            <option value="all">All exceptions</option>
-                        </select>
-                        <select id="priorityFilter" onchange="renderExceptions()">
-                            <option value="all">All priorities</option>
-                            <option>Critical</option>
-                            <option>High</option>
-                            <option>Medium</option>
-                            <option>Low</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Type</th>
-                                <th>Priority</th>
-                                <th>Status</th>
-                                <th>Description</th>
-                                <th>Related record</th>
-                                <th>Created</th>
-                            </tr>
-                        </thead>
-                        <tbody id="exceptionsBody">
-                            <tr>
-                                <td colspan="6" class="empty">Loading...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
-            <section class="panel">
-                <h2>Orders</h2>
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Order number</th>
-                                <th>Customer</th>
-                                <th>Status</th>
-                                <th>Expected delivery</th>
-                                <th>Actual delivery</th>
-                                <th>Items</th>
-                            </tr>
-                        </thead>
-                        <tbody id="ordersBody">
-                            <tr>
-                                <td colspan="6" class="empty">Loading...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            <span id="connectionStatus">Connecting to MongoDB...</span>
         </div>
 
-        <p class="small">
-            Keep functions.py running while using this dashboard.
-        </p>
-    </main>
+        <section class="cards">
+            {% if has_role('view_orders') %}
+            <div class="card">
+                <div class="label">Total orders</div>
+                <div class="value" id="totalOrders">—</div>
+            </div>
+            {% endif %}
+            <div class="card">
+                <div class="label">Active exceptions</div>
+                <div class="value" id="activeExceptions">—</div>
+            </div>
+            {% if has_role('view_orders') %}
+            <div class="card">
+                <div class="label">Delayed-order exceptions</div>
+                <div class="value" id="delayedOrders">—</div>
+            </div>
+            {% endif %}
+        </section>
 
-    <div id="toast" role="status"></div>
+        <section class="panel">
+            <h2>Exceptions by type</h2>
+            <div id="typeChart">
+                <div class="empty">Loading...</div>
+            </div>
+        </section>
 
-    <script>
-        const API = "http://127.0.0.1:5000/api";  /* changed */
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Exception register</h2>
+                <div class="filters">
+                    <select id="exceptionScope" onchange="renderExceptions()">
+                        <option value="active">Active exceptions</option>
+                        <option value="all">All exceptions</option>
+                    </select>
+                    <select id="priorityFilter" onchange="renderExceptions()">
+                        <option value="all">All priorities</option>
+                        <option>Critical</option>
+                        <option>High</option>
+                        <option>Medium</option>
+                        <option>Low</option>
+                    </select>
+                </div>
+            </div>
 
-        let ordersData = [];
-        let exceptionsData = [];
-        const currentExceptionType = "{{exception_type or ''}}";
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Description</th>
+                            <th>Related record</th>
+                            <th>Created</th>
+                        </tr>
+                    </thead>
+                    <tbody id="exceptionsBody">
+                        <tr>
+                            <td colspan="6" class="empty">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-        function esc(value) {
-            return String(value ?? "").replace(/[&<>"']/g, char => ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;"
-            }[char]));
+        {% if has_role('view_orders') %}
+        <section class="panel">
+            <h2>Orders</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order number</th>
+                            <th>Customer</th>
+                            <th>Status</th>
+                            <th>Expected delivery</th>
+                            <th>Actual delivery</th>
+                            <th>Items</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersBody">
+                        <tr>
+                            <td colspan="6" class="empty">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+
+    <p class="small">
+        Keep functions.py running while using this dashboard.
+    </p>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+    const API = "http://127.0.0.1:5000/api";  /* changed */
+    const canViewOrders = {{ 'true' if has_role('view_orders') else 'false' }};
+
+    let ordersData = [];
+    let exceptionsData = [];
+    const currentExceptionType = "{{exception_type or ''}}";
+
+    function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[char]));
+    }
+
+    function idText(value) {
+        if (value && typeof value === "object" && value.$oid) {
+            return value.$oid;
+        }
+        return String(value ?? "");
+    }
+
+    function dateText(value) {
+        if (!value) return "—";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+            ? esc(value)
+            : esc(date.toLocaleString());
+    }
+
+    function pill(value) {
+        const className = String(value || "").replace(/\s+/g, "");
+        return `<span class="pill ${esc(className)}">${esc(value || "Unknown")}</span>`;
+    }
+
+    function toast(message, isError = false) {
+        const element = document.getElementById("toast");
+        element.textContent = message;
+        element.className = isError ? "error" : "";
+        element.style.display = "block";
+
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => {
+            element.style.display = "none";
+        }, 4000);
+    }
+
+    async function api(path, options = {}) {
+        let response;
+
+        try {
+            response = await fetch(API + path, {
+                ...options,
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(options.headers || {})
+                }
+            });
+        } catch {
+            throw new Error(
+                "Cannot reach Python. Start functions.py and keep it running."
+            );
         }
 
-        function idText(value) {
-            if (value && typeof value === "object" && value.$oid) {
-                return value.$oid;
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.error || `Request failed: ${response.status}`);
+        }
+
+        return data;
+    }
+
+    function setConnection(message, error = false) {
+        const element = document.getElementById("connectionStatus");
+        element.textContent = message;
+        element.style.color = error ? "#b42318" : "#657089";
+    }
+
+    async function loadAll() {
+        const button = document.getElementById("refreshBtn");
+        button.disabled = true;
+        setConnection("Loading data...");
+
+        try {
+            const ordersPromise = canViewOrders ? api("/orders") : Promise.resolve([]);
+
+            const [health, summary, exceptions, orders] =
+                await Promise.all([
+                    api("/health"),
+                    api("/summary"),
+                    api("/exceptions"),
+                    ordersPromise
+                ]);
+
+            ordersData = orders;
+            exceptionsData = exceptions;
+
+            const totalOrders = document.getElementById("totalOrders");
+            if (totalOrders) {
+                totalOrders.textContent = summary.total_orders ?? 0;
             }
-            return String(value ?? "");
-        }
 
-        function dateText(value) {
-            if (!value) return "—";
-            const date = new Date(value);
-            return Number.isNaN(date.getTime())
-                ? esc(value)
-                : esc(date.toLocaleString());
-        }
+            document.getElementById("activeExceptions").textContent =
+                summary.active_exceptions ?? 0;
 
-        function pill(value) {
-            const className = String(value || "").replace(/\s+/g, "");
-            return `<span class="pill ${esc(className)}">${esc(value || "Unknown")}</span>`;
-        }
-
-        function toast(message, isError = false) {
-            const element = document.getElementById("toast");
-            element.textContent = message;
-            element.className = isError ? "error" : "";
-            element.style.display = "block";
-
-            clearTimeout(toast.timer);
-            toast.timer = setTimeout(() => {
-                element.style.display = "none";
-            }, 4000);
-        }
-
-        async function api(path, options = {}) {
-            let response;
-
-            try {
-                response = await fetch(API + path, {
-                    ...options,
-                    headers: {
-                        "Content-Type": "application/json",
-                        ...(options.headers || {})
-                    }
-                });
-            } catch {
-                throw new Error(
-                    "Cannot reach Python. Start functions.py and keep it running."
-                );
+            const delayedOrders = document.getElementById("delayedOrders");
+            if (delayedOrders) {
+                delayedOrders.textContent = summary.delayed_orders ?? 0;
             }
 
-            const data = await response.json().catch(() => ({}));
-
-            if (!response.ok) {
-                throw new Error(data.error || `Request failed: ${response.status}`);
-            }
-
-            return data;
-        }
-
-        function setConnection(message, error = false) {
-            const element = document.getElementById("connectionStatus");
-            element.textContent = message;
-            element.style.color = error ? "#b42318" : "#657089";
-        }
-
-        async function loadAll() {
-            const button = document.getElementById("refreshBtn");
-            button.disabled = true;
-            setConnection("Loading data...");
-
-            try {
-                const [health, summary, orders, exceptions] =
-                    await Promise.all([
-                        api("/health"),
-                        api("/summary"),
-                        api("/orders"),
-                        api("/exceptions")
-                    ]);
-
-                ordersData = orders;
-                exceptionsData = exceptions;
-
-                document.getElementById("totalOrders").textContent =
-                    summary.total_orders ?? 0;
-
-                document.getElementById("activeExceptions").textContent =
-                    summary.active_exceptions ?? 0;
-
-                document.getElementById("delayedOrders").textContent =
-                    summary.delayed_orders ?? 0;
-
-                renderChart(summary.exceptions_by_type || {});
-                renderExceptions();
+            renderChart(summary.exceptions_by_type || {});
+            renderExceptions();
+            if (canViewOrders) {
                 renderOrders();
-
-                setConnection("Connected to MongoDB: " + health.database);
-            } catch (error) {
-                setConnection(error.message, true);
-                toast(error.message, true);
-            } finally {
-                button.disabled = false;
             }
+
+            setConnection("Connected to MongoDB: " + health.database);
+        } catch (error) {
+            setConnection(error.message, true);
+            toast(error.message, true);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function renderChart(counts) {
+        const root = document.getElementById("typeChart");
+        const entries = Object.entries(counts)
+            .sort((a, b) => b[1] - a[1]);
+
+        if (!entries.length) {
+            root.innerHTML = '<div class="empty">No exceptions recorded.</div>';
+            return;
         }
 
-        function renderChart(counts) {
-            const root = document.getElementById("typeChart");
-            const entries = Object.entries(counts)
-                .sort((a, b) => b[1] - a[1]);
+        const max = Math.max(1, ...entries.map(entry => Number(entry[1]) || 0));
 
-            if (!entries.length) {
-                root.innerHTML = '<div class="empty">No exceptions recorded.</div>';
-                return;
-            }
-
-            const max = Math.max(1, ...entries.map(entry => Number(entry[1]) || 0));
-
-            root.innerHTML = entries.map(([name, count]) => `
+        root.innerHTML = entries.map(([name, count]) => `
         <div class="bar-row">
             <div>${esc(name)}</div>
             <div class="bar-background">
@@ -669,55 +412,55 @@
             <strong>${esc(count)}</strong>
         </div>
     `).join("");
+    }
+
+    function renderExceptions() {
+        const scope = document.getElementById("exceptionScope").value;
+        const priority = document.getElementById("priorityFilter").value;
+
+        let rows = [...exceptionsData];
+
+        if (currentExceptionType) {
+            const typeMap = {
+                "delayed_order": "Delayed Order",
+                "low_inventory": "Low Inventory",
+                "data_quality": "Data Quality"
+            };
+            const targetType = typeMap[currentExceptionType];
+            if (targetType) {
+                rows = rows.filter(item => item.exception_type === targetType);
+            }
+        }
+        if (scope === "active") {
+            rows = rows.filter(item =>
+                ["Open", "In Progress"].includes(item.status)
+            );
         }
 
-        function renderExceptions() {
-            const scope = document.getElementById("exceptionScope").value;
-            const priority = document.getElementById("priorityFilter").value;
+        if (priority !== "all") {
+            rows = rows.filter(item => item.priority === priority);
+        }
 
-            let rows = [...exceptionsData];
-            
-            if (currentExceptionType) {
-                const typeMap = {
-                    "delayed_order": "Delayed Order",
-                    "low_inventory": "Low Inventory",
-                    "data_quality": "Data Quality"
-                };
-                const targetType = typeMap[currentExceptionType];
-                if (targetType) {
-                    rows = rows.filter(item => item.exception_type === targetType);
-                }
-            }
-            if (scope === "active") {
-                rows = rows.filter(item =>
-                    ["Open", "In Progress"].includes(item.status)
-                );
-            }
+        rows.sort((a, b) =>
+            new Date(b.created_at || 0) - new Date(a.created_at || 0)
+        );
 
-            if (priority !== "all") {
-                rows = rows.filter(item => item.priority === priority);
-            }
+        const body = document.getElementById("exceptionsBody");
 
-            rows.sort((a, b) =>
-                new Date(b.created_at || 0) - new Date(a.created_at || 0)
-            );
+        if (!rows.length) {
+            body.innerHTML =
+                '<tr><td colspan="6" class="empty">No matching exceptions.</td></tr>';
+            return;
+        }
 
-            const body = document.getElementById("exceptionsBody");
+        body.innerHTML = rows.map(item => {
+            const related = item.related_order_id
+                ? "Order: " + idText(item.related_order_id)
+                : item.related_inventory_item_id
+                    ? "Inventory: " + idText(item.related_inventory_item_id)
+                    : "—";
 
-            if (!rows.length) {
-                body.innerHTML =
-                    '<tr><td colspan="6" class="empty">No matching exceptions.</td></tr>';
-                return;
-            }
-
-            body.innerHTML = rows.map(item => {
-                const related = item.related_order_id
-                    ? "Order: " + idText(item.related_order_id)
-                    : item.related_inventory_item_id
-                        ? "Inventory: " + idText(item.related_inventory_item_id)
-                        : "—";
-
-                return `
+            return `
             <tr>
                 <td>${esc(item.exception_type)}</td>
                 <td>${pill(item.priority)}</td>
@@ -727,23 +470,23 @@
                 <td>${dateText(item.created_at)}</td>
             </tr>
         `;
-            }).join("");
+        }).join("");
+    }
+
+    function renderOrders() {
+        const body = document.getElementById("ordersBody");
+
+        if (!ordersData.length) {
+            body.innerHTML =
+                '<tr><td colspan="6" class="empty">No order records.</td></tr>';
+            return;
         }
 
-        function renderOrders() {
-            const body = document.getElementById("ordersBody");
+        const rows = [...ordersData].sort((a, b) =>
+            new Date(b.created_at || 0) - new Date(a.created_at || 0)
+        );
 
-            if (!ordersData.length) {
-                body.innerHTML =
-                    '<tr><td colspan="6" class="empty">No order records.</td></tr>';
-                return;
-            }
-
-            const rows = [...ordersData].sort((a, b) =>
-                new Date(b.created_at || 0) - new Date(a.created_at || 0)
-            );
-
-            body.innerHTML = rows.map(order => `
+        body.innerHTML = rows.map(order => `
         <tr>
             <td>${esc(order.order_number || idText(order._id))}</td>
             <td>${esc(order.customer_name)}</td>
@@ -753,30 +496,27 @@
             <td>${Array.isArray(order.items) ? order.items.length : 0}</td>
         </tr>
     `).join("");
+    }
+
+    async function runDetection() {
+        const button = document.getElementById("detectBtn");
+        button.disabled = true;
+
+        try {
+            const result = await api("/detect", {
+                method: "POST",
+                body: "{}"
+            });
+
+            toast(result.message || "Detection complete.");
+            await loadAll();
+        } catch (error) {
+            toast(error.message, true);
+        } finally {
+            button.disabled = false;
         }
+    }
 
-        async function runDetection() {
-            const button = document.getElementById("detectBtn");
-            button.disabled = true;
-
-            try {
-                const result = await api("/detect", {
-                    method: "POST",
-                    body: "{}"
-                });
-
-                toast(result.message || "Detection complete.");
-                await loadAll();
-            } catch (error) {
-                toast(error.message, true);
-            } finally {
-                button.disabled = false;
-            }
-        }
-
-        loadAll();
-    </script>
-    {%endblock%}
-</body>
-
-</html>
+    loadAll();
+</script>
+{% endblock %}

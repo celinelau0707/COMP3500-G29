@@ -7,10 +7,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from pymongo import MongoClient
 from dotenv import load_dotenv
 
-# from ..auth.decorators import login_required
-# for temporary run
-def login_required(f):
-    return f
+from ..auth.decorators import capability_required
 
 load_dotenv()
 
@@ -33,7 +30,7 @@ def all_items():
 
 
 @bp.route("/inventory/")
-@login_required
+@capability_required("view_inventory")
 def list_items():
     # Retrieve search query and filter status from URL parameters
     search_query = request.args.get("q", "").strip()
@@ -88,7 +85,7 @@ def list_items():
 
 
 @bp.route("/inventory/add", methods=["GET", "POST"])
-@login_required
+@capability_required("view_inventory")
 def add_item():
     if request.method == "POST":
         try:
@@ -119,7 +116,7 @@ def add_item():
         
 
 @bp.route("/inventory/update/<item_id>", methods=["GET", "POST"])
-@login_required
+@capability_required("view_inventory")
 def update_item(item_id):
     item = inventory.find_one({"_id": item_id})
     if not item:
@@ -154,7 +151,7 @@ def update_item(item_id):
             
     return render_template("inventory/form.html", item=item)
 @bp.route("/inventory/delete/<item_id>", methods=["POST"])
-@login_required
+@capability_required("view_inventory")
 def delete_item (item_id):
     result=inventory.delete_one({"_id": item_id})
     if result.deleted_count>0:
@@ -163,6 +160,7 @@ def delete_item (item_id):
         flash("Item not found","danger")
     return redirect(url_for("inventory.list_items"))
 @bp.route("/inventory/api",methods=["GET"])
+@capability_required("view_inventory")
 def inventory_api():
     items=list(inventory.find())
     for item in items:

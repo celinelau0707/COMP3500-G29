@@ -3,7 +3,7 @@ from functools import wraps
 
 from flask import redirect, render_template, session, url_for
 
-from .. import db
+from .. import db, roles
 
 
 def current_user():
@@ -37,6 +37,21 @@ def role_required(*allowed_roles):
             if user is None:
                 return redirect(url_for("auth.login"))
             if user.get("role_name") not in allowed_roles:
+                return render_template("403.html"), 403
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
+
+
+def capability_required(capability):
+    """Allow the view only for roles that hold the given capability."""
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            user = current_user()
+            if user is None:
+                return redirect(url_for("auth.login"))
+            if not roles.role_has_capability(user.get("role_name"), capability):
                 return render_template("403.html"), 403
             return view(*args, **kwargs)
         return wrapped

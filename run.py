@@ -8,10 +8,11 @@ from pymongo.errors import PyMongoError
 import os
 from dotenv import load_dotenv
 
-from app.auth.decorators import current_user, login_required
+from app.auth.decorators import current_user, login_required, capability_required
 from app.auth.routes import bp as auth_bp
 from app.users.routes import bp as users_bp
 from app.db import db, ping
+from app import roles
 
 load_dotenv()
 
@@ -36,8 +37,13 @@ def inject_user():
     """Make the logged-in user and a role check available to templates."""
     user = current_user()
 
-    def has_role(*roles):
-        return user is not None and user.get("role_name") in roles
+    def has_role(*capabilities):
+        if user is None:
+            return False
+        return any(
+            roles.role_has_capability(user.get("role_name"), capability)
+            for capability in capabilities
+        )
 
     return {"current_user": user, "has_role": has_role}
 
@@ -57,11 +63,40 @@ def json_safe(value):
         return [json_safe(v) for v in value]
     return value
 
-def get_records(collection_name, limit=500):
+def get_records(collection_name, query=None, limit=500):
     return [
         json_safe(doc)
-        for doc in db[collection_name].find().limit(limit)
+        for doc in db[collection_name].find(query or {}).limit(limit)
     ]
+
+
+def exception_visibility_query(user):
+    """Limit exceptions to what the user's role may see (FR-EM-10).
+
+    A role that can see both orders and inventory (the Operations Manager)
+    sees everything. Inventory staff see inventory-related exceptions and
+    customer-service staff see order-related exceptions.
+    """
+    role_name = (user or {}).get("role_name")
+    if not role_name:
+        return {}
+
+    can_see_orders = roles.role_has_capability(role_name, "view_orders")
+    can_see_inventory = roles.role_has_capability(role_name, "view_inventory")
+
+    if can_see_orders and can_see_inventory:
+        return {}
+    if can_see_inventory:
+        return {"$or": [
+            {"exception_type": "Low Inventory"},
+            {"related_inventory_item_id": {"$exists": True, "$ne": None}},
+        ]}
+    if can_see_orders:
+        return {"$or": [
+            {"exception_type": "Delayed Order"},
+            {"related_order_id": {"$exists": True, "$ne": None}},
+        ]}
+    return {}
 
 def now_utc():
     return datetime.now(timezone.utc)
@@ -173,7 +208,7 @@ def detect_exceptions():
         ))
     return {"created": created, "message": f"Detection complete. Created {created} new exception(s)."}
 
-def dashboard_summary():
+def dashboard_summary(user=None):
     total_products = 0
     low_stock = 0
     for item in db.inventory.find({}, {"current_stock": 1, "minimum_stock_level": 1}):
@@ -184,17 +219,27 @@ def dashboard_summary():
             low_stock += 1
 
     active_query = {"status": {"$in": ["Open", "In Progress"]}}
+    visibility = exception_visibility_query(user)
+    can_see_orders = (
+        user is None
+        or roles.role_has_capability((user or {}).get("role_name"), "view_orders")
+    )
+
     exceptions_by_type = {}
-    for item in db.exceptions.find({}, {"exception_type": 1}):
+    for item in db.exceptions.find(visibility, {"exception_type": 1}):
         kind = item.get("exception_type") or "Uncategorized"
         exceptions_by_type[kind] = exceptions_by_type.get(kind, 0) + 1
 
     return {
         "total_products": total_products,
         "low_stock": low_stock,
-        "total_orders": db.orders.count_documents({}),
-        "active_exceptions": db.exceptions.count_documents(active_query),
-        "delayed_orders": db.exceptions.count_documents({**active_query, "exception_type": "Delayed Order"}),
+        "total_orders": db.orders.count_documents({}) if can_see_orders else 0,
+        "active_exceptions": db.exceptions.count_documents({**active_query, **visibility}),
+        "delayed_orders": (
+            db.exceptions.count_documents({**active_query, "exception_type": "Delayed Order"})
+            if can_see_orders
+            else 0
+        ),
         "exceptions_by_type": exceptions_by_type,
     }
 
@@ -222,7 +267,7 @@ def dashboard():
 
 @app.route("/exceptions/")
 @app.route("/exceptions/<exception_type>")
-@login_required
+@capability_required("view_exceptions")
 def exceptions_page(exception_type=None):
     allowed_types = {
         "delayed_order",
@@ -240,6 +285,7 @@ def exceptions_page(exception_type=None):
 
 # API Endpoints for exception dashboard
 @app.route("/api/health")
+@login_required
 def api_health():
     try:
         ping()
@@ -248,13 +294,15 @@ def api_health():
         return jsonify({"ok": False, "error": str(exc)}), 500
 
 @app.route("/api/summary")
+@capability_required("view_exceptions")
 def api_summary():
     try:
-        return jsonify(json_safe(dashboard_summary()))
+        return jsonify(json_safe(dashboard_summary(current_user())))
     except PyMongoError as exc:
         return jsonify({"error": str(exc)}), 500
 
 @app.route("/api/orders")
+@capability_required("view_orders")
 def api_orders():
     try:
         return jsonify(get_records("orders"))
@@ -262,13 +310,15 @@ def api_orders():
         return jsonify({"error": str(exc)}), 500
 
 @app.route("/api/exceptions")
+@capability_required("view_exceptions")
 def api_exceptions():
     try:
-        return jsonify(get_records("exceptions"))
+        return jsonify(get_records("exceptions", exception_visibility_query(current_user())))
     except PyMongoError as exc:
         return jsonify({"error": str(exc)}), 500
 
 @app.route("/api/detect", methods=["POST"])
+@capability_required("view_exceptions")
 def api_detect():
     try:
         return jsonify(detect_exceptions())

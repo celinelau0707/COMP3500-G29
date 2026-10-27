@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify, render_template, request
+from ..auth.decorators import capability_required
 from app.orders.repository import StorageError
 from app.orders.services import (
     ALLOWED_TRANSITIONS,
@@ -30,6 +31,7 @@ def storage_unavailable(error):
 
 @orders_pages_bp.route("/", methods=["GET"])
 @orders_pages_bp.route("/manage", methods=["GET"])
+@capability_required("view_orders")
 def manage_orders():
     """The order management web page. It talks to the JSON API below."""
     return render_template(
@@ -43,6 +45,7 @@ def manage_orders():
 # ------------------------------------------------------------------- the API
 
 @orders_bp.route("/", methods=["GET"], strict_slashes=False)
+@capability_required("view_orders")
 def list_orders():
     """View orders. Optional filter: GET /api/orders?status=Pending"""
     status = request.args.get("status")
@@ -57,12 +60,14 @@ def list_orders():
 
 
 @orders_bp.route("/summary", methods=["GET"])
+@capability_required("view_orders")
 def order_summary():
     """Order counts for the dashboard."""
     return jsonify(get_order_summary()), 200
 
 
 @orders_bp.route("/<order_number>", methods=["GET"])
+@capability_required("view_orders")
 def order_detail(order_number):
     """Return one order."""
     order = get_order(order_number)
@@ -73,6 +78,7 @@ def order_detail(order_number):
 
 
 @orders_bp.route("/", methods=["POST"], strict_slashes=False)
+@capability_required("view_orders")
 def add_order():
     """Create an order. Input: customer_name, items[] (order_number optional)."""
     data = request.get_json(silent=True) or {}
@@ -93,6 +99,7 @@ def add_order():
 
 
 @orders_bp.route("/<order_number>", methods=["PATCH"])
+@capability_required("view_orders")
 def edit_order(order_number):
     """Update order details (name, email, delivery date, notes, items)."""
     if get_order(order_number) is None:
@@ -116,6 +123,7 @@ def edit_order(order_number):
 
 
 @orders_bp.route("/<order_number>/status", methods=["PATCH"])
+@capability_required("view_orders")
 def change_order_status(order_number):
     """Update order status. Input: status.
 

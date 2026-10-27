@@ -18,25 +18,33 @@
             <span>Dashboard</span>
         </a>
 
+        {% if has_role('view_orders') %}
         <a href="{{url_for('orders_pages.manage_orders')}}" class="nav-link {%if active_page == 'orders'%}active{% endif %}">
             <i class="fa-solid fa-truck-fast"></i>
             <span>Orders</span>
         </a>
+        {% endif %}
 
+        {% if has_role('view_inventory') %}
         <a href="{{url_for('inventory.list_items')}}" class="nav-link {%if active_page == 'inventory'%}active{% endif %}">
             <i class="fa-solid fa-boxes-stacked"></i>
             <span>Inventory</span>
         </a>
+        {% endif %}
 
+        {% if has_role('view_exceptions') %}
         <a href="{{url_for('exceptions_page')}}" class="nav-link {%if active_page == 'exceptions'%}active{% endif %}">
             <i class="fa-solid fa-triangle-exclamation"></i>
             <span>Exceptions</span>
         </a>
+        {% endif %}
 
+        {% if has_role('manage_users') %}
         <a href="{{url_for('users.list_users')}}" class="nav-link {%if active_page == 'users'%}active{% endif %}">
             <i class="fa-solid fa-users-gear"></i>
             <span>User Management</span>
         </a>
+        {% endif %}
 
         <a href="{{url_for('auth.logout')}}" class="nav-link">
             <i class="fa-solid fa-right-from-bracket"></i>
