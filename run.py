@@ -1,13 +1,17 @@
 from datetime import datetime, timezone
 from flask import Flask, render_template, abort, jsonify
 from app.dashboard_mvp import get_dashboard_data
-from app.inventory.routes import bp as inventory_bp  # blueprints 
+from app.inventory.routes import bp as inventory_bp  # blueprints
 from app.orders import orders_bp, orders_pages_bp, init_mongo_storage
-from pymongo import MongoClient
 from bson import ObjectId
 from pymongo.errors import PyMongoError
 import os
 from dotenv import load_dotenv
+
+from app.auth.decorators import current_user, login_required
+from app.auth.routes import bp as auth_bp
+from app.users.routes import bp as users_bp
+from app.db import db, ping
 
 load_dotenv()
 
@@ -16,21 +20,26 @@ app = Flask(__name__,
             static_folder ="app/static")
 app.secret_key = "unique123"
 
-# build a MongoDB connection & initialize the storage for the Order module
-client = MongoClient(
-    os.getenv("MONGO_URI"),
-    serverSelectionTimeoutMS=8000,
-    tlsAllowInvalidCertificates=True
-)
-db = client[os.getenv("MONGO_DB_NAME","Schema")]
-
-# pass the db to the order module 
+# pass the shared db to the order module
 init_mongo_storage(db)
 
 # register all blueprints
 app.register_blueprint(inventory_bp)
 app.register_blueprint(orders_pages_bp, url_prefix="/orders")   # web interface
 app.register_blueprint(orders_bp, url_prefix="/api/orders")         # JSON API interface
+app.register_blueprint(auth_bp)
+app.register_blueprint(users_bp)
+
+
+@app.context_processor
+def inject_user():
+    """Make the logged-in user and a role check available to templates."""
+    user = current_user()
+
+    def has_role(*roles):
+        return user is not None and user.get("role_name") in roles
+
+    return {"current_user": user, "has_role": has_role}
 
 
 # for solving exception API endpoints
@@ -192,12 +201,15 @@ def dashboard_summary():
 
 # Standard web routes
 @app.route("/")
+@login_required
 def home():
     return dashboard()
 
 @app.route("/dashboard")
+@login_required
 def dashboard():
     data = get_dashboard_data()
+    user = current_user()
     return render_template(
         "dashboard.html",
         data=data,
@@ -205,11 +217,12 @@ def dashboard():
         last_refreshed=datetime.now().strftime(
             "%d %b %Y %I:%M %p"
         ),
-        current_user_name="Chris Wong",
-        current_user_role="Operations Manager")
+        current_user_name=user["full_name"],
+        current_user_role=user["role_name"])
 
 @app.route("/exceptions/")
 @app.route("/exceptions/<exception_type>")
+@login_required
 def exceptions_page(exception_type=None):
     allowed_types = {
         "delayed_order",
@@ -229,7 +242,7 @@ def exceptions_page(exception_type=None):
 @app.route("/api/health")
 def api_health():
     try:
-        client.admin.command("ping")
+        ping()
         return jsonify({"ok": True, "database": os.getenv("MONGO_DB_NAME", "Schema")})
     except PyMongoError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500

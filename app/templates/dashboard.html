@@ -1,454 +1,381 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard | Logistics Management System</title>
+{% block content %}
+<div class="dashboard-scaler">
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <!-- Header -->
+    <header class="top-header">
+        <div class="page-heading">
+            <h1>Dashboard</h1>
+            <p class="last-refreshed">
+                <i class="fa-regular fa-clock"></i>
+                Last Refreshed: {{last_refreshed}}
+            </p>
+        </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-</head>
+        <div class="header-actions">
+            <button type="button" class="refresh-button" onclick="window.location.reload()"
+                title="Refresh dashboard">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>Refresh</span>
+            </button>
 
-<body>
-    <div class="app-layout">
-        <!-- Sidebar -->
-        <aside class="sidebar">
-            <div class="brand">
-                <div class="brand-icon">
-                    <i class="fa-solid fa-boxes-stacked"></i>
+            <div class="profile">
+                <div class="avatar">
+                    <i class="fa-solid fa-user"></i>
                 </div>
-                <div class="brand-text">
-                    <h2>DE-BUGGERS</h2>
-                    <p>Logistics Management</p>
+                <div class="profile-info">
+                    <strong>{{current_user_name}}</strong>
+                    <span>{{current_user_role}}</span>
                 </div>
             </div>
+        </div>
+    </header>
 
-            <p class="nav-heading">MAIN MENU</p>
+    <!-- Row 1: KPI Cards -->
+    <section class="kpi-grid">
 
-            <nav class="sidebar-nav">
-                <a href="{{url_for('dashboard')}}" class="nav-link active">
-                    <i class="fa-solid fa-gauge-high"></i>
-                    <span>Dashboard</span>
-                </a>
-
-                <a href="/orders/" class="nav-link">
-                    <i class="fa-solid fa-truck-fast"></i>
-                    <span>Orders</span>
-                </a>
-
-                <a href="{{url_for('inventory.list_items')}}" class="nav-link">
-                    <i class="fa-solid fa-boxes-stacked"></i>
-                    <span>Inventory</span>
-                </a>
-
-                <a href="{{url_for('exceptions_page')}}" class="nav-link">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
-                    <span>Exceptions</span>
-                </a>
-
-                <a href="#" class="nav-link">
-                    <i class="fa-solid fa-users-gear"></i>
-                    <span>User Management</span>
-                </a>
-            </nav>
-
-            <div class="sidebar-bottom">
-                <div class="system-status">
-                    <span class="status-dot"></span>
-                    <span>System Online</span>
-                </div>
-                <p>Logistics Management System</p>
+        <article class="kpi-card">
+            <div class="kpi-header">
+                <span>Active Orders</span>
+                <i class="fa-solid fa-truck-fast"></i>
             </div>
-        </aside>
+            <div class="kpi-body">
+                <h2>{{data.summary.active_orders}}</h2>
+                <p>Orders not yet completed</p>
+            </div>
+        </article>
 
-        <!-- Main Content -->
-        <main class="main-content">
-            <div class="dashboard-scaler">
+        <article class="kpi-card">
+            <div class="kpi-header">
+                <span>Delayed Orders</span>
+                <i class="fa-solid fa-clock"></i>
+            </div>
+            <div class="kpi-body">
+                <h2>{{data.summary.delayed_orders}}</h2>
+                <p>Open delayed-order exceptions</p>
+            </div>
+        </article>
 
-                <!-- Header -->
-                <header class="top-header">
-                    <div class="page-heading">
-            
-                        <h1>Dashboard</h1>
-                        <p class="last-refreshed">
-                            <i class="fa-regular fa-clock"></i>
-                            Last Refreshed: {{last_refreshed}}
-                        </p>
+        <article class="kpi-card">
+            <div class="kpi-header">
+                <span>Low-stock Items</span>
+                <i class="fa-solid fa-box-open"></i>
+            </div>
+            <div class="kpi-body">
+                <h2>{{data.summary.low_stock_items}}</h2>
+                <p>Below reorder threshold</p>
+            </div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-header">
+                <span>Open Exceptions</span>
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="kpi-body">
+                <h2>{{data.summary.open_exceptions}}</h2>
+                <p>Open or In Progress</p>
+            </div>
+        </article>
+
+    </section>
+
+    <!-- Row 2: Exception panels -->
+    <section class="section">
+        <div class="section-heading">
+            <div>
+                <h2>Exception Monitoring</h2>
+                <p>Review operational issues that need attention.</p>
+            </div>
+            <span class="section-tag">Priority Overview</span>
+        </div>
+
+        <div class="exception-grid">
+            {% set panels = [
+            {
+            'key': 'delayed_order',
+            'title': 'Delayed Orders',
+            'icon': 'fa-clock',
+            'description': 'Orders requiring follow-up',
+            'color': 'red'
+            },
+            {
+            'key': 'low_inventory',
+            'title': 'Low Inventory',
+            'icon': 'fa-box-open',
+            'description': 'Items below stock threshold',
+            'color': 'amber'
+            },
+            {
+            'key': 'data_quality',
+            'title': 'Data Quality',
+            'icon': 'fa-database',
+            'description': 'Records requiring correction',
+            'color': 'blue'
+            }
+            ] %}
+
+            {% for panel in panels %}
+            {% set exception_panel = data.exception_panels[panel.key]%}
+
+            <article class="exception-card">
+                <div class="exception-card-header">
+                    <div class="exception-title">
+                        <div class="exception-icon {{panel.color}}">
+                            <i class="fa-solid {{panel.icon}}"></i>
+                        </div>
+                        <div>
+                            <h3>{{panel.title}}</h3>
+                            <p>{{panel.description}}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="exception-total">
+                    <div>
+                        <strong>{{exception_panel.open_count}}</strong>
+                        <span>Active exceptions</span>
+                    </div>
+                    <span class="open-indicator">
+                        <span class="status-dot"></span>
+                        Monitoring
+                    </span>
+                </div>
+
+                <div class="latest-heading">
+                    <h4>Latest Exceptions</h4>
+                    <span>Up to 5 records</span>
+                </div>
+
+                <div class="exception-list">
+                    {% set active_latest = [] %}
+                    {% for exception in exception_panel.latest %}
+                        {% if exception.status in ['Open','In Progress'] %}
+                            {%set _ = active_latest.append(exception) %}
+                            <div class="exception-row">
+                                <div class="exception-record">
+                                    <strong>{{exception.exception_id}}</strong>
+                                    <span>{{exception.reference}}</span>
+                                    <small>{{exception.owner}}</small>
+                                </div>
+
+                                <div class="exception-record-status">
+                                    <span class="priority-badge {{exception.priority|lower}}">
+                                        {{exception.priority}}
+                                    </span>
+                                    <small>{{exception.status}}</small>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if active_latest | length == 0 %}
+                    <div class="empty-state">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <p>No exceptions found.</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <a href="{{url_for('exceptions_page', exception_type=panel.key)}}" class="view-all-link">
+                    View All Exceptions
+                    <i class="fa-solid fa-arrow-right"></i>
+                </a>
+
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Row 3: Operation overview -->
+    <section class="section">
+        <div class="section-heading">
+            <div>
+                <h2>Operations Overview</h2>
+                <p>A summary of orders, inventory and responsibility.</p>
+            </div>
+        </div>
+
+        <div class="operations-grid">
+
+            <!-- Orders by Status -->
+            <article class="overview-card">
+                <div class="card-heading">
+                    <div>
+                        <h3>Orders by Status</h3>
+                        <p>Distribution of all orders</p>
+                    </div>
+                    <i class="fa-solid fa-chart-column heading-icon"></i>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="orderStatusChart"></canvas>
+                </div>
+            </article>
+
+            <!-- Inventory Summary -->
+            <article class="overview-card">
+                <div class="card-heading">
+                    <div>
+                        <h3>Inventory Summary</h3>
+                        <p>Current warehouse stock</p>
+                    </div>
+                    <i class="fa-solid fa-boxes-stacked heading-icon"></i>
+                </div>
+
+                <div class="inventory-list">
+                    <div class="inventory-row">
+                        <div class="inventory-label">
+                            <span class="inventory-icon blue">
+                                <i class="fa-solid fa-cubes"></i>
+                            </span>
+                            <span>Total Inventory Items</span>
+                        </div>
+                        <strong>{{data.inventory_summary.total_items}}</strong>
                     </div>
 
-                    <div class="header-actions">
-                        <button type="button" class="refresh-button" onclick="window.location.reload()"
-                            title="Refresh dashboard">
-                            <i class="fa-solid fa-rotate-right"></i>
-                            <span>Refresh</span>
-                        </button>
+                    <div class="inventory-row">
+                        <div class="inventory-label">
+                            <span class="inventory-icon green">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                            </span>
+                            <span>Total Stock Quantity</span>
+                        </div>
+                        <strong>{{data.inventory_summary.total_stock}}</strong>
+                    </div>
 
-                        <div class="profile">
-                            <div class="avatar">
+                    <div class="inventory-row">
+                        <div class="inventory-label">
+                            <span class="inventory-icon amber">
+                                <i class="fa-solid fa-box-open"></i>
+                            </span>
+                            <span>Low-stock Items</span>
+                        </div>
+                        <strong>{{data.inventory_summary.low_stock}}</strong>
+                    </div>
+
+                    <div class="inventory-row">
+                        <div class="inventory-label">
+                            <span class="inventory-icon red">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                            </span>
+                            <span>Out-of-Stock Items</span>
+                        </div>
+                        <strong>{{data.inventory_summary.out_of_stock}}</strong>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Open Exceptions by Owner -->
+            <article class="overview-card">
+                <div class="card-heading">
+                    <div>
+                        <h3>Open Exceptions by Owner</h3>
+                        <p>Current workload by responsible team</p>
+                    </div>
+                    <i class="fa-solid fa-users heading-icon"></i>
+                </div>
+
+                <div class="owner-list">
+                    {% for owner, count in data.owner_counts.items() %}
+                    <div class="owner-row">
+                        <div class="owner-details">
+                            <div class="owner-avatar">
                                 <i class="fa-solid fa-user"></i>
                             </div>
-                            <div class="profile-info">
-                                <strong>{{current_user_name}}</strong>
-                                <span>{{current_user_role}}</span>
-                            </div>
+                            <span>{{owner}}</span>
                         </div>
-
+                        <strong>{{count}}</strong>
                     </div>
-                </header>
-
-                <!-- Row 1: KPI Cards -->
-                <section class="kpi-grid">
-
-                    <article class="kpi-card">
-                        <div class="kpi-header">
-                            <span>Active Orders</span>
-                            <i class="fa-solid fa-truck-fast"></i>
-                        </div>
-                        <div class="kpi-body">
-                            <h2>{{data.summary.active_orders}}</h2>
-                            <p>Orders not yet completed</p>
-                        </div>
-                    </article>
-
-                    <article class="kpi-card">
-                        <div class="kpi-header">
-                            <span>Delayed Orders</span>
-                            <i class="fa-solid fa-clock"></i>
-                        </div>
-                        <div class="kpi-body">
-                            <h2>{{data.summary.delayed_orders}}</h2>
-                            <p>Open delayed-order exceptions</p>
-                        </div>
-                    </article>
-
-                    <article class="kpi-card">
-                        <div class="kpi-header">
-                            <span>Low-stock Items</span>
-                            <i class="fa-solid fa-box-open"></i>
-                        </div>
-                        <div class="kpi-body">
-                            <h2>{{data.summary.low_stock_items}}</h2>
-                            <p>Below reorder threshold</p>
-                        </div>
-                    </article>
-
-                    <article class="kpi-card">
-                        <div class="kpi-header">
-                            <span>Open Exceptions</span>
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                        </div>
-                        <div class="kpi-body">
-                            <h2>{{data.summary.open_exceptions}}</h2>
-                            <p>Open or In Progress</p>
-                        </div>
-                    </article>
-
-                </section>
-
-                <!-- Row 2: Exception panels -->
-                <section class="section">
-                    <div class="section-heading">
-                        <div>
-                            <h2>Exception Monitoring</h2>
-                            <p>Review operational issues that need attention.</p>
-                        </div>
-                        <span class="section-tag">Priority Overview</span>
+                    {% else %}
+                    <div class="empty-state">
+                        <p>No assigned exceptions.</p>
                     </div>
+                    {% endfor %}
+                </div>
+            </article>
+        </div>
+    </section>
 
-                    <div class="exception-grid">
-                        {% set panels = [
-                        {
-                        'key': 'delayed_order',
-                        'title': 'Delayed Orders',
-                        'icon': 'fa-clock',
-                        'description': 'Orders requiring follow-up',
-                        'color': 'red'
-                        },
-                        {
-                        'key': 'low_inventory',
-                        'title': 'Low Inventory',
-                        'icon': 'fa-box-open',
-                        'description': 'Items below stock threshold',
-                        'color': 'amber'
-                        },
-                        {
-                        'key': 'data_quality',
-                        'title': 'Data Quality',
-                        'icon': 'fa-database',
-                        'description': 'Records requiring correction',
-                        'color': 'blue'
-                        }
-                        ] %}
+    <footer class="page-footer">
+        <p>Logistics Management and Exception Monitoring System</p>
+        <p>Dashboard</p>
+    </footer>
+</div>
 
-                        {% for panel in panels %}
-                        {% set exception_panel = data.exception_panels[panel.key]%}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-                        <article class="exception-card">
-                            <div class="exception-card-header">
-                                <div class="exception-title">
-                                    <div class="exception-icon {{panel.color}}">
-                                        <i class="fa-solid {{panel.icon}}"></i>
-                                    </div>
-                                    <div>
-                                        <h3>{{panel.title}}</h3>
-                                        <p>{{panel.description}}</p>
-                                    </div>
-                                </div>
-                            </div>
+<!-- Chart.js configuration -->
+<script>
+    const orderStatusCounts = {{ data.order_status_counts | tojson }};
 
-                            <div class="exception-total">
-                                <div>
-                                    <strong>{{exception_panel.open_count}}</strong>
-                                    <span>Active exceptions</span>
-                                </div>
-                                <span class="open-indicator">
-                                    <span class="status-dot"></span>
-                                    Monitoring
-                                </span>
-                            </div>
+    const statusOrder = [
+        "Pending",
+        "Departed",
+        "Customs On Hold",
+        "Complete"
+    ];
 
+    const statusValues = statusOrder.map(
+        status => orderStatusCounts[status] || 0
+    );
 
-                            <div class="latest-heading">
-                                <h4>Latest Exceptions</h4>
-                                <span>Up to 5 records</span>
-                            </div>
+    const chartCanvas = document.getElementById("orderStatusChart");
 
-                            <div class="exception-list">
-                                {% set active_latest = [] %}
-                                {% for exception in exception_panel.latest %}
-                                    {% if exception.status in ['Open','In Progress'] %}
-                                        {%set _ = active_latest.append(exception) %}
-                                        <div class="exception-row">
-                                            <div class="exception-record">
-                                                <strong>{{exception.exception_id}}</strong>
-                                                <span>{{exception.reference}}</span>
-                                                <small>{{exception.owner}}</small>
-                                            </div>
+    new Chart(chartCanvas, {
+        type: "bar",
+        data: {
+            labels: statusOrder,
+            datasets: [{
+                label: "Number of Orders",
+                data: statusValues,
 
-                                            <div class="exception-record-status">
-                                                <span class="priority-badge {{exception.priority|lower}}">
-                                                    {{exception.priority}}
-                                                </span>
-                                                <small>{{exception.status}}</small>
-                                            </div>
-                                        </div>
-                                    {% endif %}
-                                {% endfor %}
+                backgroundColor: [
+                    "#7FB3D5",
+                    "#477FA5",
+                    "#E5B85C",
+                    "#65A88A"
+                ],
 
-                                {% if active_latest | length == 0 %}
-                                <div class="empty-state">
-                                    <i class="fa-solid fa-circle-check"></i>
-                                    <p>No exceptions found.</p>
-                                </div>
-                                {% endif %}
-                            </div>
+                borderRadius: 6,
+                maxBarThickness: 44
+            }]
+        },
 
-                            <a href="{{url_for('exceptions_page', exception_type=panel.key)}}" class="view-all-link">
-                                View All Exceptions
-                                <i class="fa-solid fa-arrow-right"></i>
-                            </a>
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
 
-                        </article>
-                        {% endfor %}
-                    </div>
-                </section>
-
-                <!-- Row 3: Operation overview -->
-                <section class="section">
-                    <div class="section-heading">
-                        <div>
-                            <h2>Operations Overview</h2>
-                            <p>A summary of orders, inventory and responsibility.</p>
-                        </div>
-                    </div>
-
-                    <div class="operations-grid">
-
-                        <!-- Orders by Status -->
-                        <article class="overview-card">
-                            <div class="card-heading">
-                                <div>
-                                    <h3>Orders by Status</h3>
-                                    <p>Distribution of all orders</p>
-                                </div>
-                                <i class="fa-solid fa-chart-column heading-icon"></i>
-                            </div>
-
-                            <div class="chart-container">
-                                <canvas id="orderStatusChart"></canvas>
-                            </div>
-                        </article>
-
-                        <!-- Inventory Summary -->
-                        <article class="overview-card">
-                            <div class="card-heading">
-                                <div>
-                                    <h3>Inventory Summary</h3>
-                                    <p>Current warehouse stock</p>
-                                </div>
-                                <i class="fa-solid fa-boxes-stacked heading-icon"></i>
-                            </div>
-
-                            <div class="inventory-list">
-                                <div class="inventory-row">
-                                    <div class="inventory-label">
-                                        <span class="inventory-icon blue">
-                                            <i class="fa-solid fa-cubes"></i>
-                                        </span>
-                                        <span>Total Inventory Items</span>
-                                    </div>
-                                    <strong>{{data.inventory_summary.total_items}}</strong>
-                                </div>
-
-                                <div class="inventory-row">
-                                    <div class="inventory-label">
-                                        <span class="inventory-icon green">
-                                            <i class="fa-solid fa-boxes-stacked"></i>
-                                        </span>
-                                        <span>Total Stock Quantity</span>
-                                    </div>
-                                    <strong>{{data.inventory_summary.total_stock}}</strong>
-                                </div>
-
-                                <div class="inventory-row">
-                                    <div class="inventory-label">
-                                        <span class="inventory-icon amber">
-                                            <i class="fa-solid fa-box-open"></i>
-                                        </span>
-                                        <span>Low-stock Items</span>
-                                    </div>
-                                    <strong>{{data.inventory_summary.low_stock}}</strong>
-                                </div>
-
-                                <div class="inventory-row">
-                                    <div class="inventory-label">
-                                        <span class="inventory-icon red">
-                                            <i class="fa-solid fa-circle-exclamation"></i>
-                                        </span>
-                                        <span>Out-of-Stock Items</span>
-                                    </div>
-                                    <strong>{{data.inventory_summary.out_of_stock}}</strong>
-                                </div>
-                            </div>
-                        </article>
-
-                        <!-- Open Exceptions by Owner -->
-                        <article class="overview-card">
-                            <div class="card-heading">
-                                <div>
-                                    <h3>Open Exceptions by Owner</h3>
-                                    <p>Current workload by responsible team</p>
-                                </div>
-                                <i class="fa-solid fa-users heading-icon"></i>
-                            </div>
-
-                            <div class="owner-list">
-                                {% for owner, count in data.owner_counts.items() %}
-                                <div class="owner-row">
-                                    <div class="owner-details">
-                                        <div class="owner-avatar">
-                                            <i class="fa-solid fa-user"></i>
-                                        </div>
-                                        <span>{{owner}}</span>
-                                    </div>
-                                    <strong>{{count}}</strong>
-                                </div>
-                                {% else %}
-                                <div class="empty-state">
-                                    <p>No assigned exceptions.</p>
-                                </div>
-                                {% endfor %}
-                            </div>
-                        </article>
-                    </div>
-                </section>
-
-                <footer class="page-footer">
-                    <p>Logistics Management and Exception Monitoring System</p>
-                    <p>Dashboard</p>
-                </footer>
-            </div>
-        </main>
-    </div>
-
-    <!-- Font icons -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/js/all.min.js" crossorigin="anonymous">
-    </script>
-
-    <!-- Chart.js configuration -->
-    <script>
-        const orderStatusCounts = {{ data.order_status_counts | tojson }};
-
-        const statusOrder = [
-            "Pending",
-            "Departed",
-            "Customs On Hold",
-            "Complete"
-        ];
-
-        const statusValues = statusOrder.map(
-            status => orderStatusCounts[status] || 0
-        );
-
-        const chartCanvas = document.getElementById("orderStatusChart");
-
-        new Chart(chartCanvas, {
-            type: "bar",
-            data: {
-                labels: statusOrder,
-                datasets: [{
-                    label: "Number of Orders",
-                    data: statusValues,
-
-                    backgroundColor: [
-                        "#7FB3D5",
-                        "#477FA5",
-                        "#E5B85C",
-                        "#65A88A"
-                    ],
-
-                    borderRadius: 6,
-                    maxBarThickness: 44
-                }]
+            plugins: {
+                legend: {
+                    display: false
+                }
             },
-
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-
-                plugins: {
-                    legend: {
-                        display: false
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0
+                    },
+                    grid: {
+                        color: "#EDF1F5"
                     }
                 },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            precision: 0
-                        },
-                        grid: {
-                            color: "#EDF1F5"
-                        }
-                    },
 
-                    x: {
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            autoSkip: false,
-                            maxRotation: 0,
-                            minRotation: 0
-                        }
+                x: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        autoSkip: false,
+                        maxRotation: 0,
+                        minRotation: 0
                     }
                 }
             }
-        })
-    </script>
-
-</body>
-
-</html>
+        }
+    })
+</script>
+{% endblock %}

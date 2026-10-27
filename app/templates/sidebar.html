@@ -5,8 +5,8 @@
             <i class="fa-solid fa-boxes-stacked"></i>
         </div>
         <div class="brand-text">
-            <h2>DE-BUGGERS</h2>
-            <p>Logistics Management</p>
+            <h2>Logistics Management</h2>
+            <p>Group 29</p>
         </div>
     </div>
 
@@ -18,7 +18,7 @@
             <span>Dashboard</span>
         </a>
 
-        <a href="http://127.0.0.1:5000/orders/" class="nav-link {%if active_page == 'orders'%}active{% endif %}">
+        <a href="{{url_for('orders_pages.manage_orders')}}" class="nav-link {%if active_page == 'orders'%}active{% endif %}">
             <i class="fa-solid fa-truck-fast"></i>
             <span>Orders</span>
         </a>
@@ -33,9 +33,14 @@
             <span>Exceptions</span>
         </a>
 
-        <a href="#" class="nav-link">
+        <a href="{{url_for('users.list_users')}}" class="nav-link {%if active_page == 'users'%}active{% endif %}">
             <i class="fa-solid fa-users-gear"></i>
             <span>User Management</span>
+        </a>
+
+        <a href="{{url_for('auth.logout')}}" class="nav-link">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Log out</span>
         </a>
     </nav>
 
