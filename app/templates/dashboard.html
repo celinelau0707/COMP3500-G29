@@ -268,11 +268,11 @@
                 </div>
             </article>
 
-            <!-- Open Exceptions by Owner -->
+            <!-- Open Exceptions by Responsible Team -->
             <article class="overview-card">
                 <div class="card-heading">
                     <div>
-                        <h3>Open Exceptions by Owner</h3>
+                        <h3>Open Exceptions by Responsible Team</h3>
                         <p>Current workload by responsible team</p>
                     </div>
                     <i class="fa-solid fa-users heading-icon"></i>
@@ -292,6 +292,35 @@
                     {% else %}
                     <div class="empty-state">
                         <p>No assigned exceptions.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+
+            <!-- Open Exceptions by Responsible User -->
+            <article class="overview-card">
+                <div class="card-heading">
+                    <div>
+                        <h3>Open Exceptions by Responsible User</h3>
+                        <p>Exceptions assigned to a specific person</p>
+                    </div>
+                    <i class="fa-solid fa-user-check heading-icon"></i>
+                </div>
+
+                <div class="owner-list">
+                    {% for user_name, count in data.user_counts.items() %}
+                    <div class="owner-row">
+                        <div class="owner-details">
+                            <div class="owner-avatar">
+                                <i class="fa-solid fa-user"></i>
+                            </div>
+                            <span>{{user_name}}</span>
+                        </div>
+                        <strong>{{count}}</strong>
+                    </div>
+                    {% else %}
+                    <div class="empty-state">
+                        <p>No individually assigned exceptions.</p>
                     </div>
                     {% endfor %}
                 </div>

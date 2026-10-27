@@ -1,12 +1,51 @@
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient
+from app.roles import canonical_role_name
 
 load_dotenv()
 
 MONGO_URI = os.getenv("MONGO_URI")
 client = MongoClient(MONGO_URI)
 db = client["Schema"]
+
+
+def _lookup_names(collection_name, label_fields):
+    names = {}
+    for doc in db[collection_name].find():
+        label = None
+        for field in label_fields:
+            label = doc.get(field)
+            if label:
+                break
+        if label and doc.get("_id") is not None:
+            names[doc["_id"]] = label
+            names[str(doc["_id"])] = label
+    return names
+
+
+def _exception_owner(exception, role_names, user_names):
+    user_id = exception.get("responsible_user_id")
+    if user_id:
+        name = user_names.get(user_id) or user_names.get(str(user_id))
+        if name:
+            return name
+    role_id = exception.get("responsible_role_id")
+    if role_id is not None:
+        name = role_names.get(role_id) or role_names.get(str(role_id))
+        if name:
+            return canonical_role_name(name)
+    return "Unassigned"
+
+
+def _exception_role(exception, role_names):
+    role_id = exception.get("responsible_role_id")
+    if role_id is not None:
+        name = role_names.get(role_id) or role_names.get(str(role_id))
+        if name:
+            return canonical_role_name(name)
+    return "Unassigned"
+
 
 def get_dashboard_data():
 
@@ -18,6 +57,9 @@ def get_dashboard_data():
 
     #Load data from MongoDB
     orders, inventory, exceptions = load_data()
+
+    role_names = _lookup_names("roles", ("role_name", "name", "role"))
+    user_names = _lookup_names("users", ("full_name", "username", "email"))
 
     # Calculate KPI Cards in row 1
     active_orders = sum( 
@@ -58,7 +100,7 @@ def get_dashboard_data():
                 filtered.append({
                     "exception_id": str(e.get("_id", ""))[:8],
                     "reference": e.get("description", "No description"),
-                    "owner": e.get("responsible_user_id", "Unassigned"),
+                    "owner": _exception_owner(e, role_names, user_names),
                     "priority": e.get("priority", "Medium"),
                     "status": e.get("status", "Open")
                 })
@@ -103,15 +145,26 @@ def get_dashboard_data():
     owner_counts = {}
     for exception in exceptions:
         if exception.get("status") in {"Open", "In Progress"}:
-            owner = exception.get("responsible_user_id", "Unassigned")
+            owner = _exception_role(exception, role_names)
             owner_counts[owner] = owner_counts.get(owner, 0) +1
+
+    # Number of open exceptions by responsible user (individual assignments)
+    user_counts = {}
+    for exception in exceptions:
+        if exception.get("status") in {"Open", "In Progress"}:
+            user_id = exception.get("responsible_user_id")
+            if user_id:
+                name = user_names.get(user_id) or user_names.get(str(user_id))
+                if name:
+                    user_counts[name] = user_counts.get(name, 0) + 1
 
     return{
         "summary": summary,
         "exception_panels": exception_panels,
         "order_status_counts": order_status_counts,
         "inventory_summary": inventory_summary,
-        "owner_counts": owner_counts
+        "owner_counts": owner_counts,
+        "user_counts": user_counts
     }
 
 

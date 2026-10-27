@@ -42,3 +42,13 @@ def role_has_capability(role_name, capability):
     """Return True when role_name holds the given capability."""
     role_name = (role_name or "").strip()
     return role_name in ROLE_CAPABILITIES.get(capability, ())
+
+
+def canonical_role_name(role_name):
+    """Collapse role-name variants to a single display label."""
+    role_name = (role_name or "").strip()
+    if role_name in INVENTORY_ROLE_NAMES:
+        return INVENTORY_STAFF
+    if role_name in CUSTOMER_SERVICE_ROLE_NAMES:
+        return CUSTOMER_SERVICE_STAFF
+    return role_name or "Unassigned"
