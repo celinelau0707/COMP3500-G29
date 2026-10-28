@@ -7,6 +7,6 @@ only - do not reuse these passwords anywhere else. Accounts are seeded by
 | Username | Password | Full name | Role |
 | --- | --- | --- | --- |
 | `admin` | `ChangeMe123!` | System Administrator | System Administrator |
-| `inv_staff` | `Inv123!` | Inventory Staff 1 | Inventory Staff |
+| `inv_staff` | `ABziaqEQ7LEv` | Inventory Staff 1 | Inventory Staff |
 | `cs_staff` | `Cs123!` | Customer Service 1 | Customer Service Staff |
 | `ops_mgr` | `Ops123!` | Operations Manager | Operations Manager |
