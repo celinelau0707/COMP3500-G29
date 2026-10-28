@@ -12,11 +12,11 @@ library(digest)
 # =============================================================
 # 0. CONFIG
 # =============================================================
-mongo_user     <- "Kuro"
-mongo_password <- "abc12345678"
-url <- sprintf("mongodb+srv://%s:%s@cluster0.n5hfjhx.mongodb.net/admin?retryWrites=true&w=majority", mongo_user, mongo_password)
-database_name <- "Schema"
-base_path <- "E:/school/Y3 Autumn 2026/Comp3500/Jasmine material"
+mongo_user     <- ""
+mongo_password <- ""
+url <- sprintf("", mongo_user, mongo_password)
+database_name <- ""
+base_path <- ""
 
 # =============================================================
 # 1. HELPERS
