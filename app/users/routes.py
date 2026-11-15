@@ -4,7 +4,7 @@ from flask import (Blueprint, abort, flash, redirect, render_template, request,
 from werkzeug.security import generate_password_hash
 
 from .. import db
-from ..auth.decorators import role_required
+from ..auth.decorators import current_user, role_required
 
 bp = Blueprint("users", __name__, url_prefix="/admin/users", template_folder="templates")
 
@@ -70,6 +70,13 @@ def create_user():
                 password_hash=generate_password_hash(password),
                 role_id=role["_id"],
             )
+            actor = current_user()
+            db.log_audit(
+                "user_created",
+                actor_user_id=actor.get("_id"),
+                actor_name=actor.get("full_name"),
+                details={"username": username, "role_id": role["_id"]},
+            )
             flash(f"Account created for {username}.", "success")
             return redirect(url_for("users.list_users"))
 
@@ -96,6 +103,13 @@ def edit_user(user_id):
             role_id=role["_id"],
             is_active=request.form.get("is_active") == "on",
         )
+        actor = current_user()
+        db.log_audit(
+            "user_updated",
+            actor_user_id=actor.get("_id"),
+            actor_name=actor.get("full_name"),
+            details={"username": user["username"], "is_active": request.form.get("is_active") == "on"},
+        )
         flash("Account updated.", "success")
         return redirect(url_for("users.list_users"))
 
@@ -120,6 +134,13 @@ def set_password(user_id):
             flash("The two passwords do not match.", "danger")
         else:
             db.update_user(user_id, password_hash=generate_password_hash(new_password))
+            actor = current_user()
+            db.log_audit(
+                "user_password_set",
+                actor_user_id=actor.get("_id"),
+                actor_name=actor.get("full_name"),
+                details={"username": user["username"]},
+            )
             flash(f"Password set for {user['username']}.", "success")
             return redirect(url_for("users.list_users"))
 

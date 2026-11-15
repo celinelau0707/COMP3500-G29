@@ -213,14 +213,16 @@
                             <th>Type</th>
                             <th>Priority</th>
                             <th>Status</th>
+                            <th>Responsible</th>
                             <th>Description</th>
                             <th>Related record</th>
                             <th>Created</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="exceptionsBody">
                         <tr>
-                            <td colspan="6" class="empty">Loading...</td>
+                            <td colspan="8" class="empty">Loading...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -263,9 +265,12 @@
 <script>
     const API = "http://127.0.0.1:5000/api";  /* changed */
     const canViewOrders = {{ 'true' if has_role('view_orders') else 'false' }};
+    const canAssign = {{ 'true' if has_role('assign_exceptions') else 'false' }};
 
     let ordersData = [];
     let exceptionsData = [];
+    let usersData = [];
+    let rolesData = [];
     const currentExceptionType = "{{exception_type or ''}}";
 
     function esc(value) {
@@ -350,16 +355,20 @@
         try {
             const ordersPromise = canViewOrders ? api("/orders") : Promise.resolve([]);
 
-            const [health, summary, exceptions, orders] =
+            const [health, summary, exceptions, orders, users, roles] =
                 await Promise.all([
                     api("/health"),
                     api("/summary"),
                     api("/exceptions"),
-                    ordersPromise
+                    ordersPromise,
+                    api("/users"),
+                    api("/roles")
                 ]);
 
             ordersData = orders;
             exceptionsData = exceptions;
+            usersData = users;
+            rolesData = roles;
 
             const totalOrders = document.getElementById("totalOrders");
             if (totalOrders) {
@@ -414,6 +423,58 @@
     `).join("");
     }
 
+    function userName(value) {
+        const id = String(value ?? "");
+        const user = usersData.find(item => String(item._id ?? "") === id);
+        return user ? (user.full_name || user.username) : "";
+    }
+
+    function roleName(value) {
+        const id = String(value ?? "");
+        const role = rolesData.find(item => String(item._id ?? "") === id);
+        return role ? (role.role_name || "") : "";
+    }
+
+    async function assignException(id, userId) {
+        if (!userId) {
+            return;
+        }
+
+        try {
+            await api(`/exceptions/${id}/assign`, {
+                method: "PATCH",
+                body: JSON.stringify({ user_id: userId })
+            });
+            toast("Exception assigned.");
+            await loadAll();
+        } catch (error) {
+            toast(error.message, true);
+        }
+    }
+
+    async function followUpException(id, currentStatus) {
+        const note = prompt("Follow-up note");
+        if (note === null) {
+            return;
+        }
+
+        const status = prompt("New status: Open, In Progress, or Resolved", currentStatus);
+        if (status === null) {
+            return;
+        }
+
+        try {
+            await api(`/exceptions/${id}/follow-up`, {
+                method: "PATCH",
+                body: JSON.stringify({ note, status })
+            });
+            toast("Follow-up saved.");
+            await loadAll();
+        } catch (error) {
+            toast(error.message, true);
+        }
+    }
+
     function renderExceptions() {
         const scope = document.getElementById("exceptionScope").value;
         const priority = document.getElementById("priorityFilter").value;
@@ -449,25 +510,58 @@
 
         if (!rows.length) {
             body.innerHTML =
-                '<tr><td colspan="6" class="empty">No matching exceptions.</td></tr>';
+                '<tr><td colspan="8" class="empty">No matching exceptions.</td></tr>';
             return;
         }
 
         body.innerHTML = rows.map(item => {
+            const id = String(item._id ?? "");
             const related = item.related_order_id
                 ? "Order: " + idText(item.related_order_id)
                 : item.related_inventory_item_id
                     ? "Inventory: " + idText(item.related_inventory_item_id)
                     : "—";
 
+            const responsible = item.responsible_user_id
+                ? (userName(item.responsible_user_id) || "Unassigned")
+                : item.responsible_role_id
+                    ? (roleName(item.responsible_role_id) || "Unassigned")
+                    : "Unassigned";
+
+            let actions = "";
+            if (canAssign) {
+                const userOptions = usersData.map(user => `
+                    <option value="${esc(user._id)}" ${String(user._id ?? "") === String(item.responsible_user_id ?? "") ? "selected" : ""}>
+                        ${esc(user.full_name || user.username)}
+                    </option>
+                `).join("");
+
+                actions += `
+                    <select class="form-select form-select-sm d-inline-block w-auto"
+                            onchange="assignException('${esc(id)}', this.value)">
+                        <option value="">Assign to user</option>
+                        ${userOptions}
+                    </select>
+                `;
+            }
+
+            actions += `
+                <button class="btn btn-sm btn-outline-secondary ms-1"
+                        onclick="followUpException('${esc(id)}', '${esc(item.status)}')">
+                    Follow-up
+                </button>
+            `;
+
             return `
             <tr>
                 <td>${esc(item.exception_type)}</td>
                 <td>${pill(item.priority)}</td>
                 <td>${pill(item.status)}</td>
+                <td>${esc(responsible)}</td>
                 <td>${esc(item.description)}</td>
                 <td>${esc(related)}</td>
                 <td>${dateText(item.created_at)}</td>
+                <td class="text-end">${actions}</td>
             </tr>
         `;
         }).join("");

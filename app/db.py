@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from bson import ObjectId
 from dotenv import load_dotenv
 from pymongo import MongoClient, ReturnDocument
+from pymongo.errors import PyMongoError
 
 load_dotenv()
 
@@ -134,6 +135,24 @@ def update_user(user_id, **changes):
             return_document=ReturnDocument.AFTER,
         )
     return user
+
+
+def log_audit(event, actor_user_id=None, actor_name=None, details=None):
+    """Append one entry to the audit trail.
+
+    This is best-effort by design: authentication and business routes should
+    keep working even if writing the audit record fails.
+    """
+    try:
+        _collection("audit_logs").insert_one({
+            "event": event,
+            "actor_user_id": actor_user_id,
+            "actor_name": actor_name,
+            "details": details or {},
+            "created_at": now_iso(),
+        })
+    except PyMongoError:
+        pass
 
 
 # Database handle reused across the app (inventory, orders, dashboard, ...).

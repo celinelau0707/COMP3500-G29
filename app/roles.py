@@ -26,6 +26,7 @@ CUSTOMER_SERVICE_ROLE_NAMES = (
 # Capability -> the role names that hold it.
 ROLE_CAPABILITIES = {
     "manage_users": (ADMINISTRATOR,),
+    "assign_exceptions": (OPERATIONS_MANAGER,),
     "view_dashboard": (
         ADMINISTRATOR,
         OPERATIONS_MANAGER,

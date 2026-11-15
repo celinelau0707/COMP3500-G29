@@ -117,6 +117,20 @@ Create your local configuration file and fill in your own values:
 Copy-Item .env.example .env
 ```
 
+Generate a personal Flask session key and add it to `.env`:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(24))"
+```
+
+Copy the printed value into `.env` as:
+
+```text
+SECRET_KEY=<paste the generated value here>
+```
+
+The key is local to your machine and does not need to match other teammates.
+
 Load the sample data, then start the app:
 
 ```powershell
